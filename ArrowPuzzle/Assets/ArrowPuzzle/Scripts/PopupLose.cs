@@ -5,13 +5,13 @@ using UnityEngine.UI;
 namespace ArrowPuzzle
 {
     /// <summary>
-    /// Full-screen level failed (cream over the whole screen, content in the safe area): slate LEVEL FAILED ribbon,
-    /// three sad grey stars (WinArt sprites, closed eyes, sad mouth, a sliding tear), "So close! Skip it and keep
-    /// going.", the teal "Watch ad · +1 life" revive (rewarded, once per loss), the Skip button (rewarded; teal outline
-    /// with "N left" while skips are left, gold "Get +2 skips" / "watch ad" at 0), the "Skips today" dots, then Home +
-    /// TRY AGAIN and the 300x250 MREC (MrecSlot, MrecKind.Lose). No interstitials on this screen. Every element has a fixed
-    /// place; a failed or unavailable video shows a short toast that covers nothing important. Rises in (content,
-    /// then message, then buttons); the revive button pulses once visible. Unscaled time.
+    /// Full-screen level failed ("game style", ReskinDesign/Failed.html: sky, arrow pattern and dim; a white panel under
+    /// the blue OUT OF LIVES ribbon with the broken heart and "Get one more life and keep going!"; round red Close
+    /// (= Home); green "+1 LIFE" revive (rewarded, once per loss); purple SKIP LEVEL (rewarded) with the skips left in a
+    /// badge, or yellow "+2 SKIPS" with an AD badge at 0; orange RESTART under the panel; and the 300x250 MREC
+    /// (MrecSlot, MrecKind.Lose) - when it has a place, everything above it is laid out smaller. No interstitials on
+    /// this screen. A failed or unavailable video shows a short toast that covers nothing tappable. Rises in (content,
+    /// then message, then buttons); the revive button pulses once visible; a tear slides off the heart. Unscaled time.
     /// </summary>
     public class PopupLose : AppScreen
     {
@@ -23,74 +23,53 @@ namespace ArrowPuzzle
         const float ButtonsT0 = 0.85f, ButtonsTime = 0.4f;
         const float PulseAmp = 0.03f, PulseSpeed = 5f;
         const float WaitAlpha = 0.55f; // a reward button while its video loads / plays
-        const string WatchText = "Watch ad · +1 life", WaitText = "Loading video...";
-        const string SkipText = "Skip level", BonusText = "Get +2 skips", ToastText = "Ad not ready, try again";
+        const string WatchText = "+1 LIFE", WaitText = "LOADING...";
+        const string SkipText = "SKIP LEVEL", BonusText = "+2 SKIPS", ToastText = "Ad not ready, try again";
         const int SkipBonus = 2;
 
-        // sizes (design px)
-        const float BannerW = 280f, BannerH = 48f, BannerEdgeD = 6f, BannerFont = 24f;
-        const float MidD = 74f, SideD = 54f, SideX = 80f, SideTilt = 10f;
-        const float MsgW = 350f, MsgH = 28f, MsgFont = 19f;
-        const float BtnW = 280f, BtnH = 46f, BtnEdgeD = 5f, BtnFont = 20f, BtnIconD = 18f, OutlineD = 3f;
-        const float BadgeH = 24f, BadgePadX = 9f, BadgeFont = 14f;
-        const float DotD = 14f, DotGap = 6f, DotsLabelFont = 15f;
-        const int MaxDots = 8;
-        const float ButtonW = 342f, RowH = 54f, RowGap = 12f, HomeW = 64f, RowEdgeD = 4f, RowFont = 22f;
-        const float RetryW = ButtonW - HomeW - RowGap; // 266
-        const float ToastW = 260f, ToastH = 40f, ToastIn = 0.15f, ToastHold = 1.4f, ToastOut = 0.3f;
-        const float TearLoop = 2.2f, TearSlide = 0.07f;
+        // sizes (design px), as designed; ApplyLayout scales them down above an ad
+        const float BarW = 250f, RibbonFont = 28f, PanelW = 342f, HeartD = 134f;
+        const float MsgW = 320f, MsgH = 30f, MsgFont = 18f;
+        const float ReviveW = 290f, ReviveH = 78f, SkipW = 290f, SkipH = 66f, RestartW = 200f, RestartH = 60f;
+        const float CloseD = 48f, CloseX = 145f, BadgeD = 30f;
+        const float ToastW = 326f, ToastH = 40f, ToastIn = 0.15f, ToastHold = 1.4f, ToastOut = 0.3f;
+        const float TearLoop = 2.2f, TearSlide = 16f, TearX = -34f, TearY = -8f;
 
-        // layout: design px from the safe-area top (y = centre unless named Top), normal / compact (MrecSlot.Plan).
-        // The spacing and the sad stars shrink (stars x 0.75); text and button sizes never change, the ad never does.
-        //   normal : ribbon 12..66, stars 69..143, message 166, revive 186..237, Skip 247..298, dots 316, row 336..394, MREC top 412
-        //   compact: ribbon 6..60,  stars 63..119, message 134, revive 148..199, Skip 206..257, dots 270, row 286..344, MREC top 362
-        const float BannerCY = 36f, CBannerCY = 30f;
-        const float MidY = 108f, CMidY = 92f, SideY = 116f, CSideY = 98f, CStarScale = 0.75f;
-        const float MsgY = 166f, CMsgY = 134f;
-        const float ReviveTop = 186f, CReviveTop = 148f;
-        const float SkipTop = 247f, CSkipTop = 206f;
-        const float DotsY = 316f, CDotsY = 270f;
-        const float RowTop = 336f, CRowTop = 286f;
+        // vertical layout, design px from the safe-area top (ApplyLayout). No ad: Failed.html on 844, moved up on
+        // shorter screens. With the MREC (top 412, or 362 compact): everything ends above its frame.
+        const float DesignH = 844f, DesignBottom = 770f; // RESTART's block + some air
+        const float RowTop = 336f, CRowTop = 286f;       // how far the ad moves with the layout (MrecFit mirrors it)
 
-        static Color BannerEdge { get { return Theme.PanelEdge; } }
-        static readonly Color GoldEdge = Theme.Hex("#C98410");
-        static Color DotUsed { get { return Theme.DotUsed; } }
         static readonly Color TearColor = Theme.Hex("#7CC4F2");
-        static Color RoundEdge { get { return Theme.ListEdge; } } // round Home button's raised edge (as the ad frame); theme
 
         enum Pending { None, Revive, Skip, Bonus }
 
-        sealed class SadStar
-        {
-            public RectTransform root, tear;
-            public Image tearImg;
-            public Vector2 tearBase;
-            public float size;
-        }
-
-        RectTransform safe, card, banner, msgRt, reviveBox, skipRt, dotsRt, restartRt, homeRt, toast;
-        readonly SadStar[] stars = new SadStar[3];
+        RectTransform safe, card, ribbon, panel, heartRt, tear, msgRt, closeRt, reviveBox, reviveRt, skipRt, restartRt, toast;
+        Image tearImg;
         CanvasGroup cardGroup, msgGroup, toastGroup;
         CanvasGroup reviveGroup, skipGroup, rowGroup;
         Coroutine run;
-        Text reviveLabel, skipLabel, skipBadgeText;
-        Image skipImg, skipBadge;
-        Image[] skipIcon;
-        Shadow skipShadow;
-        GameObject skipFill;
-        readonly Image[] dots = new Image[MaxDots];
+        IconLabel reviveLabel, skipLabel;
+        Image skipEdge;
+        VerticalGradient skipFill;
+        Text skipBadgeText;
         bool used;                // this loss was already revived
         Pending pending;          // a video request is running (all reward buttons wait)
         int request;              // bumped on every show / request, so a late ad result can't touch a newer state
         float showT0, toastT0 = -100f;
-        MrecSlot mrec;            // 300x250 MREC (or its shimmer) under the row, once the content has risen
+        bool adRoom;              // the MREC has a place on this show
+        float screenH;            // safe-area height, canvas units
+        MrecSlot mrec;            // 300x250 MREC (or its shimmer) under the buttons, once the content has risen
 
         protected override void Build()
         {
-            // full screen: cream over the whole screen (blocks taps to the game), content inside the safe area
-            var bg = Ui.Img(Root, "Bg", null, Theme.Bg);
-            Theme.PaintBg(bg);
+            // full screen over the game (blocks taps to it): sky, arrow pattern, dim; content inside the safe area
+            var bg = Ui.Img(Root, "Sky", ReskinKit.Sky, Color.white);
             Ui.Fill(bg.rectTransform);
+            ReskinKit.ArrowPattern(Root);
+            var dim = Ui.Img(Root, "Dim", null, Theme.WinDim);
+            Ui.Fill(dim.rectTransform);
+            dim.raycastTarget = false;
             safe = Ui.New(Root, "Safe");
             Ui.FitSafeArea(safe);
 
@@ -98,57 +77,59 @@ namespace ArrowPuzzle
             Ui.Fill(card);
             cardGroup = card.gameObject.AddComponent<CanvasGroup>();
 
-            // 1. slate ribbon
-            var bImg = Ui.Img(card, "Banner", Theme.Rounded, Theme.Panel, 12f);
-            bImg.raycastTarget = false;
-            banner = bImg.rectTransform;
-            Ui.PlaceD(banner, Ui.TC, Ui.C, new Vector2(0f, -BannerCY), new Vector2(BannerW, BannerH));
-            AddEdge(bImg, BannerEdge, BannerEdgeD);
-            Ui.Fill(Ui.Label(banner, "LEVEL FAILED", BannerFont, Theme.PanelText, Weight.Bold).rectTransform);
+            // 1. panel, ribbon over its top edge
+            panel = Ui.New(card, "Panel");
+            ReskinKit.Panel(panel, 30f);
+            ribbon = ReskinKit.Ribbon(card, BarW, Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, "OUT OF LIVES", RibbonFont);
 
-            // 2. three sad grey stars (left, middle, right)
-            float[] tilt = { SideTilt, 0f, -SideTilt };
-            for (int i = 0; i < 3; i++) stars[i] = BuildSadStar(card, i, i == 1 ? MidD : SideD, tilt[i]);
+            // 2. broken heart with its sliding tear
+            heartRt = Ui.New(card, "Heart");
+            Ui.PlaceD(heartRt, Ui.TC, Ui.C, Vector2.zero, new Vector2(HeartD, HeartD));
+            ReskinKit.Icon(heartRt, "heart_break", HeartD);
+            tearImg = Ui.Img(heartRt, "Tear", WinArt.Tear, TearColor);
+            tearImg.raycastTarget = false;
+            tear = tearImg.rectTransform;
+            Ui.PlaceD(tear, Ui.C, Ui.C, new Vector2(TearX, TearY), new Vector2(11f, 15f));
 
             // 3. message
-            var msg = Ui.Label(card, "So close! Skip it and keep going.", MsgFont, Theme.InkSoft, Weight.Medium);
+            var msg = Ui.Label(card, "Get one more life and keep going!", MsgFont, Theme.BodyText, Weight.Bold);
             msgRt = msg.rectTransform;
-            Ui.PlaceD(msgRt, Ui.TC, Ui.C, new Vector2(0f, -MsgY), new Vector2(MsgW, MsgH));
+            Ui.PlaceD(msgRt, Ui.TC, Ui.C, Vector2.zero, new Vector2(MsgW, MsgH));
             msgGroup = msg.gameObject.AddComponent<CanvasGroup>();
 
-            // 4. revive (pulses inside its box: centre pivot, so the press squash still works)
+            // 4. revive (pulses inside its box; the button in it is scaled by the layout)
             reviveBox = Ui.New(card, "ReviveBox");
-            Ui.PlaceD(reviveBox, Ui.TC, Ui.C, new Vector2(0f, -(ReviveTop + BtnH * 0.5f)), new Vector2(BtnW, BtnH));
-            var revive = Ui.Btn(reviveBox, WatchText, Theme.Teal, Theme.Ink, BtnFont, BtnH * 0.5f, Theme.TealShadow, BtnEdgeD,
-                                WatchAd, Icon.Play, BtnIconD);
-            Ui.Fill((RectTransform)revive.transform);
-            reviveLabel = revive.GetComponentInChildren<Text>();
-            Ui.AddShimmer((RectTransform)revive.transform, BtnH * 0.5f, ButtonsT0 + ButtonsTime); // first sweep once visible
+            Ui.PlaceD(reviveBox, Ui.TC, Ui.C, Vector2.zero, new Vector2(ReviveW, ReviveH));
+            RectTransform inside;
+            reviveRt = ReskinKit.Button3D(reviveBox, "Btn_Revive", Theme.GreenTop, Theme.GreenBottom, Theme.GreenEdge, 26f,
+                                          26f, 23f, WatchAd, out inside);
+            Ui.PlaceD(reviveRt, Ui.C, Vector2.zero, new Vector2(ReviveW, ReviveH));
+            reviveLabel = new IconLabel(inside, "video", 30f, WatchText, 32f);
+            Ui.AddShimmer(inside, 26f, ButtonsT0 + ButtonsTime); // first sweep once visible
             reviveGroup = reviveBox.gameObject.AddComponent<CanvasGroup>();
 
-            // 5. Skip + the "Skips today" dots
+            // 5. Skip
             BuildSkip(card);
-            BuildDots(card);
 
-            // 6. row: round-ish Home (64) on the left, coral TRY AGAIN on the right
+            // 6. Restart under the panel and the Close (Home) button on its corner
             var rowBox = Ui.New(card, "Row");
             Ui.Fill(rowBox);
             rowGroup = rowBox.gameObject.AddComponent<CanvasGroup>();
-            var home = Ui.Btn(rowBox, "", Theme.Card, Theme.Ink, 20f, RowH * 0.5f, RoundEdge, RowEdgeD,
-                              () => GameApp.I.Show("ScreenHome"), Icon.Home, 26f, Weight.Semi);
-            home.name = "Btn_Home";
-            homeRt = (RectTransform)home.transform;
-            Ui.PlaceD(homeRt, Ui.TC, new Vector2(-(ButtonW - HomeW) * 0.5f, -RowTop), new Vector2(HomeW, RowH));
-            var retry = Ui.Btn(rowBox, "TRY AGAIN", Theme.Accent, Theme.AccentText, RowFont, 20f, Theme.AccentShadow, RowEdgeD, () =>
+            restartRt = ReskinKit.Button3D(rowBox, "Btn_Restart", Theme.OrangeTop, Theme.OrangeBottom, Theme.OrangeEdge, 22f,
+                                           17f, 18f, () =>
             {
                 GameApp.I.Close("PopupLose");
                 var game = GameApp.I.Get<ScreenGame>();
                 if (game != null) game.Restart();
-            }, Icon.Restart, 22f);
-            restartRt = (RectTransform)retry.transform;
-            Ui.PlaceD(restartRt, Ui.TC, new Vector2((ButtonW - RetryW) * 0.5f, -RowTop), new Vector2(RetryW, RowH));
+            }, out inside);
+            Ui.PlaceD(restartRt, Ui.TC, Ui.C, Vector2.zero, new Vector2(RestartW, RestartH));
+            new IconLabel(inside, "restart", 24f, "RESTART", 24f);
+            closeRt = ReskinKit.Button3D(rowBox, "Btn_Home", Theme.RedTop, Theme.RedBottom, Theme.RedEdge, CloseD * 0.5f,
+                                         2f, 14f, () => GameApp.I.Show("ScreenHome"), out inside);
+            Ui.PlaceD(closeRt, Ui.TC, Ui.C, Vector2.zero, new Vector2(CloseD, CloseD));
+            ReskinKit.Icon(inside, "close", 24f);
 
-            // MREC frame under the row, in the safe rect (not the body: the ad is a native view and never rises);
+            // MREC frame under the buttons, in the safe rect (not the body: the ad is a native view and never rises);
             // placed per show (OnShow), shown once the body has risen
             mrec = MrecSlot.Create(safe, MrecKind.Lose, "PopupLose", PlanMrec, t => ApplyLayout(t, false));
 
@@ -157,108 +138,42 @@ namespace ArrowPuzzle
 
         // ------------------------------------------------------------------ build parts
 
-        /// <summary>Grey rounded star (WinArt.StarGrey), closed eyes, a sad mouth and a tear under the left eye.</summary>
-        static SadStar BuildSadStar(RectTransform parent, int i, float s, float tilt)
-        {
-            var v = new SadStar { size = s };
-            v.root = Ui.New(parent, "SadStar" + i);
-            Ui.PlaceD(v.root, Ui.TC, Ui.C, Vector2.zero, new Vector2(s, s));
-            v.root.localEulerAngles = new Vector3(0f, 0f, tilt);
-            Art(v.root, "Body", WinArt.StarGrey, Color.white, new Vector2(0f, WinArt.StarBoxCY * s), new Vector2(WinArt.StarBox * s, WinArt.StarBox * s));
-            for (int k = -1; k <= 1; k += 2)
-                Art(v.root, k < 0 ? "EyeL" : "EyeR", WinArt.SleepyEye, Theme.InkSoft, new Vector2(k * 0.12f * s, 0.02f * s), new Vector2(0.13f * s, 0.065f * s));
-            Art(v.root, "Mouth", WinArt.SadMouth, Theme.InkSoft, new Vector2(0f, -0.13f * s), new Vector2(0.16f * s, 0.08f * s));
-            v.tearBase = new Vector2(-0.15f * s, -0.06f * s);
-            v.tearImg = Art(v.root, "Tear", WinArt.Tear, TearColor, v.tearBase, new Vector2(0.07f * s, 0.098f * s));
-            v.tear = v.tearImg.rectTransform;
-            return v;
-        }
-
         /// <summary>
-        /// Skip: one Ui.Btn restyled per state (RefreshSkip). Skips left: teal outline (white fill inset 3 px, teal-dark
-        /// text and icon) with a teal "N left" badge. None left: gold with an ink "watch ad" badge.
+        /// Skip: one 3D button restyled per state (RefreshSkip). Skips left: purple, red badge with the number. None
+        /// left: yellow "+2 SKIPS" with an AD badge.
         /// </summary>
         void BuildSkip(RectTransform parent)
         {
-            var b = Ui.Btn(parent, SkipText, Theme.Teal, Theme.TealShadow, BtnFont, BtnH * 0.5f, Theme.TealShadow, BtnEdgeD,
-                           OnSkipTap, Icon.Play, BtnIconD);
-            skipRt = (RectTransform)b.transform;
-            Ui.PlaceD(skipRt, Ui.TC, new Vector2(0f, -SkipTop), new Vector2(BtnW, BtnH));
-            skipImg = b.GetComponent<Image>();
-            skipShadow = b.GetComponent<Shadow>();
-            skipLabel = b.GetComponentInChildren<Text>();
-            var icon = skipRt.Find("Icon_" + Icon.Play);
-            skipIcon = icon != null ? icon.GetComponentsInChildren<Image>() : new Image[0];
+            RectTransform inside;
+            skipRt = ReskinKit.Button3D(parent, "Btn_Skip", Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge, 22f,
+                                        26f, 20f, OnSkipTap, out inside);
+            Ui.PlaceD(skipRt, Ui.TC, Ui.C, Vector2.zero, new Vector2(SkipW, SkipH));
+            skipEdge = skipRt.Find("Press/InnerEdge").GetComponent<Image>();
+            skipFill = skipRt.Find("Press/Fill").GetComponent<VerticalGradient>();
+            skipLabel = new IconLabel(inside, "skip_white", 26f, SkipText, 26f);
 
-            var fill = Ui.Img(skipRt, "Fill", Theme.Rounded, Theme.Card, BtnH * 0.5f - OutlineD);
-            fill.raycastTarget = false;
-            fill.gameObject.AddComponent<LayoutElement>().ignoreLayout = true; // the button has a layout group
-            var f = fill.rectTransform;
-            f.anchorMin = Vector2.zero;
-            f.anchorMax = Vector2.one;
-            f.offsetMin = new Vector2(Theme.D(OutlineD), Theme.D(OutlineD));
-            f.offsetMax = new Vector2(-Theme.D(OutlineD), -Theme.D(OutlineD));
-            f.SetAsFirstSibling(); // under the icon and the label
-            skipFill = fill.gameObject;
+            var badge = ReskinKit.Box(inside, "Badge", Theme.Navy, BadgeD * 0.5f);
+            Ui.PlaceD(badge.rectTransform, Ui.C, Vector2.zero, new Vector2(BadgeD, BadgeD));
+            var red = ReskinKit.Box(badge.rectTransform, "Fill", Theme.GameArrows[0], BadgeD * 0.5f - 2f);
+            ReskinKit.Inset(red.rectTransform, 2f, 2f, 2f, 2f);
+            skipBadgeText = ReskinKit.Title(badge.rectTransform, "", 16f, Theme.OnColor, 1.5f, 2f);
+            Ui.Fill(skipBadgeText.rectTransform);
+            skipLabel.SetTail(badge.rectTransform, BadgeD);
 
-            skipBadge = Ui.Img(skipRt, "Badge", Theme.Rounded, Theme.Teal, BadgeH * 0.5f);
-            skipBadge.raycastTarget = false;
-            Ui.Size(skipBadge, 0f, BadgeH);
-            var row = Ui.Row(skipBadge.rectTransform, 0f);
-            int pad = Mathf.RoundToInt(Theme.D(BadgePadX));
-            row.padding = new RectOffset(pad, pad, 0, 0);
-            skipBadgeText = Ui.Label(skipBadge.transform, "", BadgeFont, Theme.OnColor, Weight.Bold);
-
-            Ui.AddShimmer(skipRt, BtnH * 0.5f, ButtonsT0 + ButtonsTime + 1.3f); // out of step with the revive's sweep
-            skipGroup = b.gameObject.AddComponent<CanvasGroup>();
+            Ui.AddShimmer(inside, 22f, ButtonsT0 + ButtonsTime + 1.3f); // out of step with the revive's sweep
+            skipGroup = skipRt.gameObject.AddComponent<CanvasGroup>();
         }
 
-        /// <summary>"Skips today" and one 14 px dot per skip of the day (4, more with bonus skips): teal = left, grey = used.</summary>
-        void BuildDots(RectTransform parent)
-        {
-            dotsRt = Ui.New(parent, "SkipsToday");
-            Ui.PlaceD(dotsRt, Ui.TC, Ui.C, new Vector2(0f, -DotsY), new Vector2(BtnW, 20f));
-            Ui.Row(dotsRt, DotGap);
-            var label = Ui.Label(dotsRt, "Skips today", DotsLabelFont, Theme.InkSoft, Weight.Semi);
-            Ui.Size(label, 0f, 20f);
-            var space = Ui.New(dotsRt, "Space");
-            Ui.Size(space, 2f, DotD);
-            for (int i = 0; i < MaxDots; i++)
-            {
-                var d = Ui.Img(dotsRt, "Dot" + i, WinArt.Disc, Theme.Teal);
-                d.raycastTarget = false;
-                Ui.Size(d, DotD, DotD);
-                dots[i] = d;
-            }
-        }
-
-        /// <summary>Dark pill over the dots row (covers nothing tappable), fades in, holds, fades out.</summary>
+        /// <summary>Navy pill over the message line (covers nothing tappable), fades in, holds, fades out.</summary>
         void BuildToast()
         {
-            var pill = Ui.Img(card, "Toast", Theme.Rounded, Theme.Panel, ToastH * 0.5f);
-            pill.raycastTarget = false;
+            var pill = ReskinKit.Box(card, "Toast", Theme.Navy, ToastH * 0.5f);
             toast = pill.rectTransform;
-            Ui.PlaceD(toast, Ui.TC, Ui.C, new Vector2(0f, -DotsY), new Vector2(ToastW, ToastH));
-            Ui.Fill(Ui.Label(toast, ToastText, 16f, Theme.PanelText, Weight.Semi).rectTransform);
+            Ui.PlaceD(toast, Ui.TC, Ui.C, Vector2.zero, new Vector2(ToastW, ToastH));
+            Ui.Fill(Ui.Label(toast, ToastText, 16f, Theme.OnColor, Weight.Bold).rectTransform);
             toastGroup = pill.gameObject.AddComponent<CanvasGroup>();
             toastGroup.blocksRaycasts = false;
             toastGroup.alpha = 0f;
-        }
-
-        static Image Art(RectTransform parent, string name, Sprite sprite, Color c, Vector2 posD, Vector2 sizeD)
-        {
-            var img = Ui.Img(parent, name, sprite, c);
-            img.raycastTarget = false;
-            Ui.PlaceD(img.rectTransform, Ui.C, Ui.C, posD, sizeD);
-            return img;
-        }
-
-        static void AddEdge(Graphic g, Color c, float d)
-        {
-            var edge = g.gameObject.AddComponent<Shadow>();
-            edge.effectColor = c;
-            edge.effectDistance = new Vector2(0f, -Theme.D(d));
-            edge.useGraphicAlpha = false;
         }
 
         // ------------------------------------------------------------------ show / hide / layout
@@ -269,7 +184,10 @@ namespace ArrowPuzzle
             Ads.Banner(false, "PopupLose"); // back in OnHide (every route)
             Ui.FitSafeArea(safe);
             Canvas.ForceUpdateCanvases();
-            // medium first: normal spacing, or the compact step at which the medium ad fits under the button row
+            screenH = safe.rect.height;
+            // does the MREC get a place this time? (the same checks as MrecSlot.Plan) -> the smaller layout above it
+            var adState = Ads.GetMrecState(MrecKind.Lose);
+            adRoom = adState != MrecState.Off && adState != MrecState.Failed && PlanMrec().Fits;
             ApplyLayout(mrec.Plan());
             request++;
             used = false; // a new loss: the ad may revive once
@@ -292,7 +210,7 @@ namespace ArrowPuzzle
         public override void OnHide()
         {
             MusicPlayer.Duck(1f);
-            mrec.End(); // Try again / Home / Back / revive / skip all close the screen here
+            mrec.End(); // Restart / Close / Back / revive / skip all close the screen here
             Save.SkipsChanged -= RefreshSkip;
             request++;
             pending = Pending.None;
@@ -306,38 +224,73 @@ namespace ArrowPuzzle
             else Ads.Banner(true, "PopupLose");
         }
 
-        /// <summary>Lays the rows out at compact amount t (0 = normal, 1 = tight spacing, stars x 0.75). Positions and the star scale only.</summary>
+        /// <summary>
+        /// Without an ad: the design, moved up on shorter screens (t is 0). With one: the smaller layout at compact
+        /// amount t (0 = ad top 412, 1 = 362).
+        /// </summary>
         void ApplyLayout(float t, bool log = true)
         {
-            SetY(banner, Mathf.Lerp(BannerCY, CBannerCY, t));
-            float ss = Mathf.Lerp(1f, CStarScale, t);
-            for (int i = 0; i < 3; i++)
+            float ribbonY, ribbonS, panelTop, panelBottom, heartY, heartS, msgY, reviveTop, reviveS, skipTop, skipS,
+                  restartTop, restartS, closeY;
+            if (adRoom)
             {
-                stars[i].root.anchoredPosition = new Vector2(Theme.D((i - 1) * SideX * ss), -Theme.D(Mathf.Lerp(i == 1 ? MidY : SideY, i == 1 ? CMidY : CSideY, t)));
-                stars[i].root.localScale = new Vector3(ss, ss, 1f);
+                ribbonY = Mathf.Lerp(36f, 30f, t);
+                ribbonS = Mathf.Lerp(0.85f, 0.75f, t);
+                heartY = Mathf.Lerp(106f, 88f, t);
+                heartS = Mathf.Lerp(0.6f, 0.45f, t);
+                msgY = Mathf.Lerp(164f, 131f, t);
+                reviveTop = Mathf.Lerp(184f, 146f, t);
+                reviveS = Mathf.Lerp(0.8f, 0.7f, t);
+                skipTop = Mathf.Lerp(258f, 210f, t);
+                skipS = Mathf.Lerp(0.76f, 0.67f, t);
+                panelTop = ribbonY + 1f;
+                panelBottom = Mathf.Lerp(320f, 266f, t);
+                restartTop = Mathf.Lerp(332f, 278f, t);
+                restartS = Mathf.Lerp(0.77f, 0.73f, t);
+                closeY = ribbonY + 9f;
             }
-            SetY(msgRt, Mathf.Lerp(MsgY, CMsgY, t));
-            SetY(reviveBox, Mathf.Lerp(ReviveTop, CReviveTop, t) + BtnH * 0.5f); // centre pivot (pulse)
-            SetY(skipRt, Mathf.Lerp(SkipTop, CSkipTop, t));
-            float dotsY = Mathf.Lerp(DotsY, CDotsY, t);
-            SetY(dotsRt, dotsY);
-            SetY(toast, dotsY);
-            float row = Mathf.Lerp(RowTop, CRowTop, t);
-            SetY(restartRt, row);
-            SetY(homeRt, row);
-            if (log && t > 0f)
-                Debug.Log("[ArrowPuzzle] PopupLose compact layout t " + t.ToString("0.##") + ": stars x" + ss.ToString("0.00") +
-                          ", row bottom " + (row + RowH + RowEdgeD).ToString("0"));
+            else
+            {
+                float h = screenH > 0f ? screenH / Theme.K : DesignH;
+                // centred on taller screens; on shorter ones up far enough that RESTART stays on screen
+                float d = Mathf.Min((h - DesignH) * 0.5f, h - DesignBottom);
+                ribbonY = 199f + d;
+                panelTop = 200f + d;
+                panelBottom = 650f + d;
+                heartY = 323f + d;
+                msgY = 430f + d;
+                reviveTop = 466f + d;
+                skipTop = 560f + d;
+                restartTop = 690f + d;
+                closeY = 208f + d;
+                ribbonS = heartS = reviveS = skipS = restartS = 1f;
+            }
+
+            Place(ribbon, 0f, ribbonY, ribbonS);
+            Ui.PlaceD(panel, Ui.TC, new Vector2(0f, -panelTop), new Vector2(PanelW, panelBottom - panelTop));
+            Place(heartRt, 0f, heartY, heartS);
+            Place(msgRt, 0f, msgY, 1f);
+            Place(toast, 0f, msgY, 1f);
+            Place(reviveBox, 0f, reviveTop + ReviveH * reviveS * 0.5f, 1f); // the box pulses; its button is scaled
+            reviveRt.localScale = new Vector3(reviveS, reviveS, 1f);
+            Place(skipRt, 0f, skipTop + SkipH * skipS * 0.5f, skipS);
+            Place(restartRt, 0f, restartTop + RestartH * restartS * 0.5f, restartS);
+            Place(closeRt, CloseX, closeY, ribbonS);
+            if (log)
+                Debug.Log("[ArrowPuzzle] PopupLose layout" + (adRoom ? " with MREC, t " + t.ToString("0.##") : "") + ": bottom " +
+                          (restartTop + RestartH * restartS + ReskinKit.ButtonBase).ToString("0"));
         }
 
-        static void SetY(RectTransform rt, float yD)
+        /// <summary>Centre at (xD, yD) from the safe-area top centre, scaled.</summary>
+        static void Place(RectTransform rt, float xD, float yD, float scale)
         {
-            rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, -Theme.D(yD));
+            rt.anchoredPosition = new Vector2(Theme.D(xD), -Theme.D(yD));
+            rt.localScale = new Vector3(scale, scale, 1f);
         }
 
         /// <summary>
         /// Where the MREC goes on this phone: its top at MrecFit.LoseAdTopD (412), moving up with the button row as the
-        /// layout compacts (row 336 -> 286), at the smallest compact amount that keeps the whole frame on screen.
+        /// layout compacts (by 50), at the smallest compact amount that keeps the whole frame on screen.
         /// </summary>
         MrecFit.Result PlanMrec()
         {
@@ -382,14 +335,10 @@ namespace ArrowPuzzle
             float pulse = visibleFor > 0f && !used ? 1f + PulseAmp * Mathf.Sin(visibleFor * PulseSpeed) : 1f;
             reviveBox.localScale = new Vector3(pulse, pulse, 1f);
 
-            // tears slide down a little and fade, each star on its own beat
-            for (int i = 0; i < 3; i++)
-            {
-                var s = stars[i];
-                float u = Mathf.Repeat(t + i * 0.7f, TearLoop) / TearLoop;
-                s.tear.anchoredPosition = new Vector2(Theme.D(s.tearBase.x), Theme.D(s.tearBase.y - TearSlide * s.size * u));
-                s.tearImg.color = WithAlpha(TearColor, Mathf.Sin(Mathf.PI * u));
-            }
+            // the tear slides down a little and fades, over and over
+            float u = Mathf.Repeat(t, TearLoop) / TearLoop;
+            tear.anchoredPosition = new Vector2(Theme.D(TearX), Theme.D(TearY - TearSlide * u));
+            tearImg.color = WithAlpha(TearColor, Mathf.Sin(Mathf.PI * u));
 
             // toast: in, hold, out
             float a = Time.unscaledTime - toastT0;
@@ -410,34 +359,23 @@ namespace ArrowPuzzle
 
         // ------------------------------------------------------------------ Skip states
 
-        /// <summary>Restyles Skip for SkipsLeft (teal outline / gold) and recolours the dots. Also on Save.SkipsChanged.</summary>
+        /// <summary>Restyles Skip for SkipsLeft (purple with the number / yellow with AD). Also on Save.SkipsChanged.</summary>
         void RefreshSkip()
         {
             int left = Save.SkipsLeft;
             bool any = left > 0;
-            skipFill.SetActive(any);
-            skipImg.color = any ? Theme.Teal : Theme.Gold;               // outline colour / gold face
-            if (skipShadow != null) skipShadow.effectColor = any ? Theme.TealShadow : GoldEdge;
-            Color fg = any ? Theme.TealShadow : Theme.Ink;
-            skipLabel.color = fg;
-            foreach (var img in skipIcon) img.color = fg;
-            skipBadge.color = any ? Theme.Teal : Theme.Ink;
-            skipBadgeText.text = any ? left + " left" : "watch ad";
-
-            int total = Mathf.Clamp(Save.SkipsPerDay + Save.SkipsBonusToday, Save.SkipsPerDay, MaxDots);
-            int shownLeft = Mathf.Min(left, total);
-            for (int i = 0; i < MaxDots; i++)
-            {
-                dots[i].gameObject.SetActive(i < total);
-                dots[i].color = i < shownLeft ? Theme.Teal : DotUsed;
-            }
+            skipFill.top = any ? Theme.PurpleTop : Theme.YellowTop;
+            skipFill.bottom = any ? Theme.PurpleBottom : Theme.YellowBottom;
+            skipFill.GetComponent<Image>().SetVerticesDirty();
+            skipEdge.color = any ? Theme.PurpleEdge : Theme.YellowEdge;
+            skipBadgeText.text = any ? left.ToString() : "AD";
             RefreshLabels();
         }
 
         void RefreshLabels()
         {
-            reviveLabel.text = pending == Pending.Revive ? WaitText : WatchText;
-            skipLabel.text = pending == Pending.Skip || pending == Pending.Bonus ? WaitText : Save.SkipsLeft > 0 ? SkipText : BonusText;
+            reviveLabel.Set(pending == Pending.Revive ? WaitText : WatchText);
+            skipLabel.Set(pending == Pending.Skip || pending == Pending.Bonus ? WaitText : Save.SkipsLeft > 0 ? SkipText : BonusText);
         }
 
         void SetPending(Pending p)
@@ -527,7 +465,7 @@ namespace ArrowPuzzle
             game.StartLevel(next); // ScreenGame is already visible, so Show would not reload it
         }
 
-        /// <summary>Ad completed with no skips left: +2 skips for today; the button and the dots follow (SkipsChanged).</summary>
+        /// <summary>Ad completed with no skips left: +2 skips for today; the button follows (SkipsChanged).</summary>
         void OnBonusReward(int id)
         {
             if (id != request || !GameApp.I.IsOpen<PopupLose>()) return;

@@ -299,6 +299,55 @@ namespace ArrowPuzzle
             return border;
         }
 
+        // ------------------------------------------------------------------ ribbon and icon + label
+
+        /// <summary>
+        /// The 58 px ribbon title: a 3D bar barW wide with two darker notched tails behind its ends. The returned rect
+        /// is the bar (place its centre; it may be scaled).
+        /// </summary>
+        public static RectTransform Ribbon(Transform parent, float barW, Color top, Color bottom, Color edge, string title, float fontD)
+        {
+            const float h = 58f, tailW = 50f, tailH = 52f;
+            var root = Ui.New(parent, "Ribbon");
+            Ui.PlaceD(root, Ui.TC, Ui.C, Vector2.zero, new Vector2(barW, h));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var tail = Ui.Img(root, "Tail", Tail(side > 0, edge), Color.white);
+                tail.raycastTarget = false;
+                Ui.PlaceD(tail.rectTransform, Ui.C, new Vector2(side * (barW * 0.5f + 5f), -11f), new Vector2(tailW, tailH));
+            }
+            var block = Box(root, "Block", Theme.Navy, 12f);
+            Ui.PlaceD(block.rectTransform, Ui.C, new Vector2(0f, -5f), new Vector2(barW, h));
+            var bar = Box(root, "Bar", Theme.Navy, 12f);
+            Ui.PlaceD(bar.rectTransform, Ui.C, Vector2.zero, new Vector2(barW, h));
+            Inset(Box(bar.rectTransform, "Edge", edge, 9f).rectTransform, 3f, 3f, 3f, 3f);
+            var fill = Gradient(Box(bar.rectTransform, "Fill", Color.white, 9f), top, bottom);
+            Inset(fill.rectTransform, 3f, 3f, 3f, 9f);
+            var text = Title(root, title, fontD, Theme.OnColor, 2.5f, 4f);
+            Ui.PlaceD(text.rectTransform, Ui.C, new Vector2(0f, 2.5f), new Vector2(barW, 40f));
+            return root;
+        }
+
+        /// <summary>One end of a ribbon, 50 x 52: the colour with a 3 px navy line and a notch 22 % deep.</summary>
+        static Sprite Tail(bool right, Color color)
+        {
+            string key = "tail" + (right ? "R" : "L") + ColorUtility.ToHtmlStringRGB(color);
+            Sprite sp;
+            if (baked.TryGetValue(key, out sp) && sp != null) return sp;
+            const int w = 150, h = 156; // 3 px per design px
+            return baked[key] = Bake(w, h, (x, y) =>
+            {
+                float u = right ? w - x : x; // 0 = the notched outer end
+                float notch = 0.22f * w * (1f - Mathf.Abs(y - h * 0.5f) / (h * 0.5f));
+                float inside = u - notch;
+                if (inside <= 0f) return Color.clear;
+                float line = Mathf.Min(Mathf.Min(inside, w - u), Mathf.Min(y, h - y));
+                Color c = line < 9f ? Theme.Navy : color;
+                c.a = Mathf.Clamp01(inside);
+                return c;
+            });
+        }
+
         // ------------------------------------------------------------------ icons
 
         const float IconPad = 304f / 256f; // the PNGs have room for the outline around Phosphor's 256 box
@@ -314,6 +363,48 @@ namespace ArrowPuzzle
             img.raycastTarget = false;
             Ui.PlaceD(img.rectTransform, Ui.C, Vector2.zero, Vector2.one * (sizeD * IconPad));
             return img;
+        }
+    }
+
+    /// <summary>
+    /// An icon, an outlined label and an optional tail (a badge), kept centred as one block on parent. Set() changes
+    /// the text and centres the block again.
+    /// </summary>
+    public sealed class IconLabel
+    {
+        public readonly Image icon;
+        public readonly Text text;
+        public RectTransform tail;
+        readonly float iconD, gapD;
+        float tailD;
+
+        public IconLabel(Transform parent, string iconName, float iconSizeD, string label, float fontD, float gap = 8f)
+        {
+            iconD = iconSizeD;
+            gapD = gap;
+            icon = ReskinKit.Icon(parent, iconName, iconSizeD);
+            text = ReskinKit.Title(parent, label, fontD, Theme.OnColor, 2f, 3.5f);
+            Ui.PlaceD(text.rectTransform, Ui.C, Vector2.zero, new Vector2(10f, fontD * 1.4f));
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Set(label);
+        }
+
+        public void SetTail(RectTransform rt, float widthD)
+        {
+            tail = rt;
+            tailD = widthD;
+            Set(text.text);
+        }
+
+        public void Set(string label)
+        {
+            text.text = label;
+            float textW = text.preferredWidth / Theme.K;
+            float x = -(iconD + gapD + textW + (tail != null ? gapD + tailD : 0f)) * 0.5f;
+            icon.rectTransform.anchoredPosition = new Vector2(Theme.D(x + iconD * 0.5f), 0f);
+            x += iconD + gapD;
+            text.rectTransform.anchoredPosition = new Vector2(Theme.D(x + textW * 0.5f), Theme.D(1f));
+            if (tail != null) tail.anchoredPosition = new Vector2(Theme.D(x + textW + gapD + tailD * 0.5f), 0f);
         }
     }
 
