@@ -41,7 +41,7 @@ namespace ArrowPuzzle
         public static Color ListPress = Hex("#F7F3EA");    // pressed list row (white list card)
         public static Color ListDivider = Hex("#F0EADD");  // 2 px line between list rows
         public static Color Chevron = Hex("#B8B1A2");
-        public static Color FootNote = Hex("#9A9384");     // "Arrow Puzzle · Version x"
+        public static Color FootNote = Hex("#9A9384");     // "Arrow Escape: Tap Out · Version x"
         public static Color LinkBlue = Hex("#3E8EDE");     // Share icon square
         public static Color LinkGreen = Hex("#2FA866");    // green icon square (no Settings row uses it now)
         // Home level ruler (ScreenHome)

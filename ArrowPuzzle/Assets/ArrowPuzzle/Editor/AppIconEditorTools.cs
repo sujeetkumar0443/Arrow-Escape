@@ -22,8 +22,8 @@ namespace ArrowPuzzle
         const float ArtScale = 0.62f;               // foreground art size as a share of the 432 canvas: inside the adaptive safe zone
         const float WhiteCutoff = 0.94f;            // an edge colour this light (every channel) counts as a white background
 
-        const string ProductName = "Arrow Puzzle";
-        const string PackageName = "arrowpuzzle.puzzlegame.arrowsescape";
+        const string ProductName = "Arrow Escape: Tap Out";
+        const string PackageName = "tapaway.arrowout.puzzlegame.arrowescape";
         const string Version = "1.0";
         const int VersionCode = 1;
 

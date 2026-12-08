@@ -82,7 +82,7 @@ namespace ArrowPuzzle
             // version, at the bottom of the view when everything fits (the spacer takes the free height)
             var spacer = Ui.New(content, "Spacer");
             spacer.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            var version = Ui.Label(content, "Arrow Puzzle · Version " + Application.version, 17f, Theme.FootNote, Weight.Medium);
+            var version = Ui.Label(content, "Arrow Escape: Tap Out · Version " + Application.version, 17f, Theme.FootNote, Weight.Medium);
             Ui.Size(version, 0f, 24f);
 
             BannerDebug.Create(Root, "ScreenSettings"); // only when Ads.ShowBannerDebug

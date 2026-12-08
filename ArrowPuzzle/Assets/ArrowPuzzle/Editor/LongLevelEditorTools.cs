@@ -18,6 +18,23 @@ namespace ArrowPuzzle
             if (!EditorUtility.DisplayDialog("Build Full Level Set",
                     "Generates levels 1-" + LongCampaignBuild.PrebuildLevels + " into " + LongCampaignBuild.OutDir +
                     " (deletes the old level files). This takes a few minutes.", "Build", "Cancel")) return;
+            Build();
+        }
+
+        /// <summary>
+        /// Command line: -batchmode -quit -executeMethod ArrowPuzzle.LongLevelEditorTools.BatchBuildAndVerify.
+        /// Level set, thumbnails, then the same check as the menu item.
+        /// </summary>
+        public static void BatchBuildAndVerify()
+        {
+            LongCampaignBuild.Threads = 2; // keep memory use low
+            Build();
+            BuildThumbs();
+            VerifyFullSet();
+        }
+
+        static void Build()
+        {
             string root = Path.GetDirectoryName(Application.dataPath);
             LongLevelGen.Warn = s => Debug.LogWarning(s);
             string summary;

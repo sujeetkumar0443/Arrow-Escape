@@ -37,9 +37,9 @@ namespace ArrowPuzzle
         public const int HandMadeLevels = 100;
 
         /// <summary>Levels 1-5: small, compact, easy shapes (the tutorial stays gentle).</summary>
-        public static readonly string[] EasyFirst = { "heart", "drop", "diamond", "cloud", "apple" };
+        public static readonly string[] EasyFirst = { "mushroom", "pear", "house", "leaf", "bulb" };
 
-        public const uint OrderSeed = 7919u;
+        public const uint OrderSeed = 104768u;
         const int Tail = 20;      // the last 20 hand-made levels use group-B shapes only (block 0 starts with group A)
         const int BlockEdge = 16; // first / last 16 slots of a block: group A / group B (no repeat across a block edge)
 
@@ -135,11 +135,11 @@ namespace ArrowPuzzle
             if (p % 4 == 3)
             {
                 int q = p / 4;
-                string kind = ShapeLibrary.ProcKinds[q % ShapeLibrary.ProcKinds.Length];
+                string kind = ShapeLibrary.ProcKinds[(q + ProcKindShift) % ShapeLibrary.ProcKinds.Length];
                 sp.Base = kind;
                 sp.Procedural = true;
                 var c = new List<string>();
-                uint s = ShapeLibrary.Mix((uint)level * 2654435761u);
+                uint s = ShapeLibrary.Mix((uint)level * 2654435761u ^ OrderSeed);
                 for (int k = 0; k < ProcTries; k++) c.Add(ShapeLibrary.ProcKey(kind, ShapeLibrary.Mix(s + (uint)k)));
                 c.Add(SafeProc(kind));
                 sp.Candidates = c.ToArray();
@@ -163,6 +163,7 @@ namespace ArrowPuzzle
 
         public const double EasyLenD = 0.3; // levels 1-5: a few medium arrows instead of many short ones
         const int ProcTries = 6;
+        const int ProcKindShift = 1; // procedural levels start at blob, not petals
 
         /// <summary>A procedural key checked offline to pass the mask rules at every d (the last fallback).</summary>
         static string SafeProc(string kind)
@@ -253,7 +254,9 @@ namespace ArrowPuzzle
         }
 
         /// <summary>Generator base seed of a level (the generator walks seed, seed + 1, ... until the level passes).</summary>
-        public static int Seed(int level) { return (int)((long)Math.Max(1, level) * 1000 % int.MaxValue); }
+        public static int Seed(int level) { return (int)((SeedBase + (long)Math.Max(1, level) * 1000) % int.MaxValue); }
+
+        const long SeedBase = 500000000L;
 
         // ------------------------------------------------------------------ generate (any thread, no Unity calls)
 

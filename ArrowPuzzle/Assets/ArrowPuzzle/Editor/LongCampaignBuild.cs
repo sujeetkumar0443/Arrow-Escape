@@ -19,6 +19,9 @@ namespace ArrowPuzzle
         /// <summary>Levels shipped as files, so phones never generate them (the release cap is lower).</summary>
         public const int PrebuildLevels = 300;
 
+        /// <summary>Levels generated at once. Lower it on a machine short of memory; the files come out the same.</summary>
+        public static int Threads = Environment.ProcessorCount;
+
         /// <summary>
         /// Generates levels 1..count (in parallel; each depends only on its number), deletes the old level files in
         /// OutDir (shape_*, normal_*, pack_*), writes pack_NNN.txt (Campaign.PackSize each), index.txt and the summary.
@@ -36,7 +39,7 @@ namespace ArrowPuzzle
             // late (big) levels first, so the slow ones do not end up alone at the end
             var order = new List<int>();
             for (int g = n; g >= 1; g--) order.Add(g);
-            var task = Task.Run(() => Parallel.ForEach(order, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, g =>
+            var task = Task.Run(() => Parallel.ForEach(order, new ParallelOptions { MaxDegreeOfParallelism = Threads }, g =>
             {
                 levels[g - 1] = Campaign.Generate(g, s => { lock (notes) notes.Add(s); });
                 Interlocked.Increment(ref done);
@@ -94,7 +97,7 @@ namespace ArrowPuzzle
 
         public const double ThumbD = 0.6;
 
-        /// <summary>Seed base of shape index s's thumbnail (outside the levels' level * 1000 range).</summary>
+        /// <summary>Seed base of shape index s's thumbnail (above the seeds of the first million levels).</summary>
         public static int ThumbSeed(int s) { return 1900000000 + s * 1000; }
 
         /// <summary>
@@ -104,7 +107,7 @@ namespace ArrowPuzzle
         public static string BuildThumbs(string projectRoot, Func<string, IDictionary<int, string>> verify, out string report)
         {
             var levels = new LongLevel[Campaign.ShapeCount];
-            Parallel.For(0, Campaign.ShapeCount, i => levels[i] = LongLevelGen.Generate(Campaign.Shapes[i], ThumbD, ThumbSeed(i)));
+            Parallel.For(0, Campaign.ShapeCount, new ParallelOptions { MaxDegreeOfParallelism = Threads }, i => levels[i] = LongLevelGen.Generate(Campaign.Shapes[i], ThumbD, ThumbSeed(i)));
             var nums = new List<int>();
             for (int i = 0; i < levels.Length; i++) nums.Add(i + 1);
             string text = LongLevelGen.ToText(levels, nums, "# Shape gallery thumbnails (Arrow/Long Levels/Build Shape Thumbnails): level n = Campaign.Shapes[n-1], d="

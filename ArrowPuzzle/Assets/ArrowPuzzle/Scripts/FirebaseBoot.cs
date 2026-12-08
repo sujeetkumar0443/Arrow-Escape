@@ -34,7 +34,12 @@ namespace ArrowPuzzle
                     try
                     {
                         if (task.IsFaulted || task.IsCanceled) why = task.Exception != null ? task.Exception.GetBaseException().Message : "canceled";
-                        else if (task.Result == DependencyStatus.Available) ok = true;
+                        else if (task.Result == DependencyStatus.Available)
+                        {
+                            // without google-services.json there is no default app: this throws or gives null
+                            ok = FirebaseApp.DefaultInstance != null;
+                            if (!ok) why = "no default app (google-services.json missing?)";
+                        }
                         else why = task.Result.ToString();
                     }
                     catch (Exception e) { why = e.Message; }

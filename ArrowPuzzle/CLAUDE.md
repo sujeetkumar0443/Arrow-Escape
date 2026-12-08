@@ -1,4 +1,4 @@
-# Arrow Puzzle: rules for Claude Code
+# Arrow Escape: Tap Out: rules for Claude Code
 
 Unity 6 mobile game (portrait, Android). Whole UI is built **in code**; never edit scenes, prefabs or the Inspector.
 

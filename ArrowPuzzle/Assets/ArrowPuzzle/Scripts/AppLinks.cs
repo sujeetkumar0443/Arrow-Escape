@@ -14,7 +14,7 @@ namespace ArrowPuzzle
 
         public static string ShareMessage
         {
-            get { return "Try Arrow Puzzle! Tap the arrows, slide them out and solve every picture. " + PlayStoreWebUrl; }
+            get { return "Try Arrow Escape: Tap Out! Tap the arrows, slide them out and solve every picture. " + PlayStoreWebUrl; }
         }
 
         const float AppOpenSkipSeconds = 5f; // the player is just coming back from another app
@@ -35,7 +35,7 @@ namespace ArrowPuzzle
                 {
                     intent.Call<AndroidJavaObject>("setAction", intentClass.GetStatic<string>("ACTION_SEND"));
                     intent.Call<AndroidJavaObject>("setType", "text/plain");
-                    intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_SUBJECT"), "Arrow Puzzle");
+                    intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_SUBJECT"), "Arrow Escape: Tap Out");
                     intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_TEXT"), ShareMessage);
                     using (var chooser = intentClass.CallStatic<AndroidJavaObject>("createChooser", intent, "Share with"))
                         activity.Call("startActivity", chooser);
