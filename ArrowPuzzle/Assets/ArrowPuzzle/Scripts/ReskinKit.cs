@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ArrowPuzzle
@@ -121,6 +122,271 @@ namespace ArrowPuzzle
                 }
                 return rays;
             }
+        }
+
+        // ------------------------------------------------------------------ boxes
+
+        /// <summary>Rounded box with a radiusD design px corner (all corners).</summary>
+        public static Image Box(Transform parent, string name, Color color, float radiusD)
+        {
+            var img = Ui.Img(parent, name, Theme.RoundedHD, color);
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = Theme.RoundedHDRadius / Theme.D(Mathf.Max(0.5f, radiusD));
+            img.raycastTarget = false;
+            return img;
+        }
+
+        /// <summary>Vertical gradient on a box (top -> bottom colour over its rect).</summary>
+        public static Image Gradient(Image img, Color top, Color bottom)
+        {
+            img.color = Color.white;
+            var g = img.gameObject.AddComponent<VerticalGradient>();
+            g.top = top;
+            g.bottom = bottom;
+            return img;
+        }
+
+        /// <summary>Stretches rt over its parent with these insets (design px; negative = outside).</summary>
+        public static void Inset(RectTransform rt, float left, float top, float right, float bottom)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(Theme.D(left), Theme.D(bottom));
+            rt.offsetMax = new Vector2(-Theme.D(right), -Theme.D(top));
+        }
+
+        const int BakePerD = 3; // baked sprite pixels per design px
+
+        static readonly Dictionary<string, Sprite> baked = new Dictionary<string, Sprite>();
+
+        /// <summary>Signed distance to a rounded box of half size (hx, hy) and corner r, centred on 0.</summary>
+        static float BoxDistance(float x, float y, float hx, float hy, float r)
+        {
+            float qx = Mathf.Abs(x) - hx + r, qy = Mathf.Abs(y) - hy + r;
+            float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        static Image Sliced(Transform parent, string name, Sprite sprite, Color color, float perD)
+        {
+            var img = Ui.Img(parent, name, sprite, color);
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = perD / Theme.K;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        /// <summary>Only the border of a rounded box (for see-through borders such as the HUD pills).</summary>
+        public static Image Outline(Transform parent, Color color, float radiusD, float widthD)
+        {
+            string key = "ring" + radiusD + "/" + widthD;
+            Sprite sp;
+            if (!baked.TryGetValue(key, out sp) || sp == null)
+            {
+                float r = radiusD * BakePerD, w = widthD * BakePerD;
+                int size = Mathf.CeilToInt(r) * 2 + 2;
+                float h = size * 0.5f, b = Mathf.CeilToInt(r);
+                baked[key] = sp = Bake(size, size, (x, y) =>
+                {
+                    float d = BoxDistance(x - h, y - h, h, h, r);
+                    return new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d) * Mathf.Clamp01(d + w + 0.5f));
+                }, new Vector4(b, b, b, b));
+            }
+            return Sliced(parent, "Outline", sp, color, BakePerD);
+        }
+
+        /// <summary>A box rounded at the top only (the raised tab).</summary>
+        public static Image TopBox(Transform parent, string name, Color color, float radiusD)
+        {
+            string key = "top" + radiusD;
+            Sprite sp;
+            if (!baked.TryGetValue(key, out sp) || sp == null)
+            {
+                float r = radiusD * BakePerD;
+                int b = Mathf.CeilToInt(r), size = b * 2 + 2;
+                float h = size * 0.5f;
+                baked[key] = sp = Bake(size, size, (x, y) =>
+                {
+                    float d = y < r ? BoxDistance(x - h, y - h, h, h, r) : Mathf.Max(-x, x - size);
+                    return new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d));
+                }, new Vector4(b, 0f, b, b));
+            }
+            return Sliced(parent, name, sp, color, BakePerD);
+        }
+
+        /// <summary>
+        /// The designs' soft drop shadow (CSS "0 dropD blurD") behind a box that fills parent: add it first.
+        /// </summary>
+        public static Image SoftShadow(Transform parent, float radiusD, float dropD, float blurD, Color color)
+        {
+            string key = "soft" + radiusD + "/" + blurD;
+            float half = blurD * 0.5f;
+            Sprite sp;
+            if (!baked.TryGetValue(key, out sp) || sp == null)
+            {
+                int b = Mathf.CeilToInt(radiusD + blurD), size = b * 2 + 2; // 1 px per design px: it is all blur
+                float h = size * 0.5f;
+                baked[key] = sp = Bake(size, size, (x, y) =>
+                {
+                    float d = BoxDistance(x - h, y - h, h - half, h - half, radiusD);
+                    return new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, (half - d) / blurD));
+                }, new Vector4(b, b, b, b));
+            }
+            var img = Sliced(parent, "SoftShadow", sp, color, 1f);
+            Inset(img.rectTransform, -half, dropD - half, -half, -dropD - half);
+            return img;
+        }
+
+        // ------------------------------------------------------------------ 3D button and panel
+
+        public const float ButtonBorder = 3f, ButtonBase = 6f, ButtonInnerEdge = 7f;
+
+        /// <summary>
+        /// 3D button filling a new rect under parent (place the returned RectTransform): soft shadow, navy block 6 px
+        /// below, face with navy border, gradient, darker inner bottom edge and shine. Put icons / labels in content:
+        /// it moves with the face when pressed. shineSideD / shineHD: the shine bar's side inset and height.
+        /// </summary>
+        public static RectTransform Button3D(Transform parent, string name, Color top, Color bottom, Color edge, float radiusD,
+                                             float shineSideD, float shineHD, Action onClick, out RectTransform content)
+        {
+            var root = Ui.New(parent, name);
+            SoftShadow(root, radiusD, 12f, 18f, Theme.DropShadow);
+            var block = Box(root, "Block", Theme.Navy, radiusD);
+            Inset(block.rectTransform, 0f, ButtonBase, 0f, -ButtonBase);
+
+            var press = Ui.New(root, "Press");
+            Ui.Fill(press);
+            var face = Box(press, "Face", Theme.Navy, radiusD);
+            Ui.Fill(face.rectTransform);
+            face.raycastTarget = true;
+            float inner = radiusD - ButtonBorder;
+            Inset(Box(press, "InnerEdge", edge, inner).rectTransform, ButtonBorder, ButtonBorder, ButtonBorder, ButtonBorder);
+            var fill = Gradient(Box(press, "Fill", Color.white, inner), top, bottom);
+            Inset(fill.rectTransform, ButtonBorder, ButtonBorder, ButtonBorder, ButtonBorder + ButtonInnerEdge);
+            var shine = Box(press, "Shine", Theme.Shine, shineHD * 0.5f);
+            var s = shine.rectTransform;
+            s.anchorMin = new Vector2(0f, 1f);
+            s.anchorMax = Vector2.one;
+            s.pivot = new Vector2(0.5f, 1f);
+            s.offsetMin = new Vector2(Theme.D(ButtonBorder + shineSideD), -Theme.D(ButtonBorder + 4f + shineHD));
+            s.offsetMax = new Vector2(-Theme.D(ButtonBorder + shineSideD), -Theme.D(ButtonBorder + 4f));
+
+            content = Ui.New(press, "Content");
+            Ui.Fill(content);
+
+            var btn = root.gameObject.AddComponent<Button>();
+            btn.targetGraphic = face;
+            btn.transition = Selectable.Transition.None;
+            root.gameObject.AddComponent<Press3D>().face = press;
+            btn.onClick.AddListener(() =>
+            {
+                Sfx.Play(Sfx.Id.Click);
+                onClick();
+            });
+            return root;
+        }
+
+        /// <summary>Panel filling parent: soft shadow, navy block 8 px below, navy border, white -> blue gradient.</summary>
+        public static Image Panel(RectTransform parent, float radiusD)
+        {
+            SoftShadow(parent, radiusD, 20f, 34f, Theme.DropShadow);
+            var block = Box(parent, "Block", Theme.Navy, radiusD);
+            Inset(block.rectTransform, 0f, 8f, 0f, -8f);
+            var border = Box(parent, "Border", Theme.Navy, radiusD);
+            Ui.Fill(border.rectTransform);
+            var fill = Gradient(Box(parent, "Fill", Color.white, radiusD - 4f), Theme.PanelTop, Theme.PanelBottom);
+            Inset(fill.rectTransform, 4f, 4f, 4f, 4f);
+            return border;
+        }
+
+        // ------------------------------------------------------------------ icons
+
+        const float IconPad = 304f / 256f; // the PNGs have room for the outline around Phosphor's 256 box
+
+        /// <summary>
+        /// A Phosphor icon (Resources/Icons/Phosphor/ph_name, colours and navy outline baked in); sizeD = the size of
+        /// Phosphor's own box. Centred on its parent; move it with anchoredPosition.
+        /// </summary>
+        public static Image Icon(Transform parent, string name, float sizeD)
+        {
+            var sp = Resources.Load<Sprite>("Icons/Phosphor/ph_" + name);
+            var img = Ui.Img(parent, "ph_" + name, sp, sp != null ? Color.white : Color.clear);
+            img.raycastTarget = false;
+            Ui.PlaceD(img.rectTransform, Ui.C, Vector2.zero, Vector2.one * (sizeD * IconPad));
+            return img;
+        }
+    }
+
+    /// <summary>Colours a graphic top -> bottom over its rect (exact on sliced images: the gradient is linear).</summary>
+    public class VerticalGradient : BaseMeshEffect
+    {
+        public Color top = Color.white, bottom = Color.white;
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive()) return;
+            Rect r = graphic.rectTransform.rect;
+            var v = new UIVertex();
+            for (int i = 0; i < vh.currentVertCount; i++)
+            {
+                vh.PopulateUIVertex(ref v, i);
+                Color c = Color.Lerp(bottom, top, Mathf.InverseLerp(r.yMin, r.yMax, v.position.y));
+                c.a *= v.color.a / 255f;
+                v.color = c;
+                vh.SetUIVertex(v, i);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Pressed 3D button: the face goes down 4 px onto its navy block and squashes; on release it springs back.
+    /// </summary>
+    public class Press3D : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        public RectTransform face;
+        const float Down = 4f, SquashX = 1.03f, SquashY = 0.94f, Spring = 0.18f;
+        bool held;
+        float release = -1f;
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            held = true;
+            release = -1f;
+            Pose(Down, SquashX, SquashY);
+        }
+
+        public void OnPointerUp(PointerEventData e) { Release(); }
+        public void OnPointerExit(PointerEventData e) { Release(); }
+
+        void Release()
+        {
+            if (!held) return;
+            held = false;
+            release = 0f;
+        }
+
+        void Update()
+        {
+            if (release < 0f) return;
+            release += Time.unscaledDeltaTime;
+            float k = Mathf.Clamp01(release / Spring);
+            float w = Mathf.Cos(k * Mathf.PI * 1.5f) * (1f - k); // 1 -> a small overshoot -> 0
+            Pose(Down * Mathf.Max(0f, w), 1f + (SquashX - 1f) * w, 1f + (SquashY - 1f) * w);
+            if (k >= 1f) release = -1f;
+        }
+
+        void OnDisable()
+        {
+            held = false;
+            release = -1f;
+            Pose(0f, 1f, 1f);
+        }
+
+        void Pose(float down, float sx, float sy)
+        {
+            if (face == null) return;
+            face.anchoredPosition = new Vector2(0f, -Theme.D(down));
+            face.localScale = new Vector3(sx, sy, 1f);
         }
     }
 

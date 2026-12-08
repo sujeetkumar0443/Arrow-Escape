@@ -80,6 +80,20 @@ namespace ArrowPuzzle
         public static readonly Color BarTrack = new Color(16f / 255f, 30f / 255f, 100f / 255f, 0.6f);
         public static readonly Color GreenTop = Hex("#9BEF55"), GreenBottom = Hex("#3DBA2B"), GreenEdge = Hex("#2A8F1E");
         public static readonly Color[] SplashArrows = { Hex("#FFFFFF"), Hex("#FFE27A"), Hex("#FF8FB0"), Hex("#9BEF55") };
+        // reskin 3D buttons: top gradient, bottom gradient, inner bottom edge (green is above)
+        public static readonly Color BlueTop = Hex("#78CFFF"), BlueBottom = Hex("#2F84F0"), BlueEdge = Hex("#1D5CC0");
+        public static readonly Color RedTop = Hex("#FF8E82"), RedBottom = Hex("#F0404D"), RedEdge = Hex("#B22232");
+        // reskin panels, HUD pills, tab bar
+        public static readonly Color PanelTop = Hex("#FFFFFF"), PanelBottom = Hex("#E3EEFF");
+        public static readonly Color PictureEdge = Hex("#C9D8F5"), BodyText = Hex("#4A5A9A");
+        public static readonly Color HudFill = new Color(16f / 255f, 30f / 255f, 100f / 255f, 0.55f);
+        public static readonly Color HudEdge = new Color(1f, 1f, 1f, 0.55f);
+        public static readonly Color Shine = new Color(1f, 1f, 1f, 0.4f);
+        public static readonly Color DropShadow = new Color(10f / 255f, 20f / 255f, 70f / 255f, 0.35f);
+        public static readonly Color TabTop = Hex("#2B4DB8"), TabBottom = Hex("#1A2E80");
+        public static readonly Color TabOnTop = Hex("#FFE27A"), TabOnBottom = Hex("#FFA41E");
+        // default theme arrow colours of the reskin
+        public static readonly Color[] GameArrows = { Hex("#FF3D68"), Hex("#2F7FF0"), Hex("#19A866"), Hex("#FF8A10"), Hex("#8E4BF0"), Hex("#1A2766") };
 
         // ------------------------------------------------------------------ theme tokens (Apply; the defaults are cream)
 
