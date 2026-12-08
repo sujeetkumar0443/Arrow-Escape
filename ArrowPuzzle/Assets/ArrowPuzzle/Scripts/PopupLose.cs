@@ -245,8 +245,8 @@ namespace ArrowPuzzle
                 skipTop = Mathf.Lerp(258f, 210f, t);
                 skipS = Mathf.Lerp(0.76f, 0.67f, t);
                 panelTop = ribbonY + 1f;
-                panelBottom = Mathf.Lerp(320f, 266f, t);
-                restartTop = Mathf.Lerp(332f, 278f, t);
+                panelBottom = Mathf.Lerp(327f, 273f, t); // 10 px inside the border under SKIP
+                restartTop = Mathf.Lerp(339f, 285f, t);
                 restartS = Mathf.Lerp(0.77f, 0.73f, t);
                 closeY = ribbonY + 9f;
             }

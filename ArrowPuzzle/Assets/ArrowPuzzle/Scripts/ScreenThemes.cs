@@ -16,12 +16,13 @@ namespace ArrowPuzzle
     public class ScreenThemes : AppScreen
     {
         // all numbers are the design's px on a 390 x 844 screen
-        const float CardW = 172f, CardH = 188f, CardR = 22f, Lip = 5f;
-        const float PitchX = 182f, PitchY = 196f, GridX = 18f;
+        const float CardW = 172f, CardH = 204f, CardR = 22f, Lip = 5f;
+        const float PitchX = 182f, PitchY = 214f, GridX = 18f;
         const float ViewTop = 150f, PadTop = 10f, PadBottom = 24f; // first card at y 160; room over the raised tab
         const float PicW = 148f, PicH = 100f, PicTop = 13f, PicR = 16f, PicBorder = 3f;
-        const float NameTop = 119f, NameH = 22f;
-        const float BtnW = 136f, BtnH = 36f, BtnTop = 145f, BtnR = 14f;
+        // under the picture: the name, then the button; its navy block (ReskinKit.ButtonBase) ends 12 px above the border
+        const float NameTop = 118f, NameH = 24f;
+        const float BtnW = 136f, BtnH = 36f, BtnTop = 147f, BtnR = 14f;
         const float CoinTextMax = 48f, ToastGap = 4f;
         const int PreviewShape = 0; // the first shape's thumbnail
         static readonly Vector2 PreviewSize = new Vector2(132f, 86f);

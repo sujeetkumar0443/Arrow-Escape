@@ -469,11 +469,11 @@ namespace ArrowPuzzle
                 bannerCY = Mathf.Lerp(112f, 96f, t);
                 bannerRest = 0.85f;
                 panelTop = bannerCY + 1f;
-                picTop = panelTop + 32f;
+                picTop = panelTop + 31f;
                 pic = Mathf.Lerp(84f, 50f, t);
-                captionY = picTop + pic + 14f;
-                pillTop = captionY + 14f;
-                panelBottom = pillTop + PillH + 9f;
+                captionY = picTop + pic + 12f;
+                pillTop = captionY + 12f;
+                panelBottom = pillTop + PillH + 14f; // 10 px inside the border
                 rowTop = Mathf.Lerp(NextTop, CNextTop, t);
                 rowScale = 66f / RowH;
             }

@@ -105,8 +105,10 @@ namespace ArrowPuzzle
             RectTransform content;
             var plus = ReskinKit.Button3D(Root, "AddCoins", Theme.GreenTop, Theme.GreenBottom, Theme.GreenEdge, 10f, 3f, 10f,
                                           () => toast.Show("Win levels to earn coins", ToastY()), out content);
-            At(plus, 262f, 25f, 34f, 34f);
-            ReskinKit.Icon(content, "plus", 18f);
+            // small, with a 3 px block: it ends 3 px inside the pill, top and bottom
+            At(plus, 262f, 25f, 30f, 31f);
+            ReskinKit.Inset((RectTransform)plus.Find("Block"), 0f, 3f, 0f, -3f);
+            ReskinKit.Icon(content, "plus", 16f);
 
             var settings = ReskinKit.Button3D(Root, "Settings", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, 27f, 5f, 16f,
                                               () => GameApp.I.Show("ScreenSettings"), out content);
