@@ -39,7 +39,8 @@ namespace ArrowPuzzle
             stars = Ui.Label(card, "", 20f, Theme.Ink, Weight.Semi);
             Ui.Size(stars, 0f, 30f);
 
-            replay = Ui.Btn(card, "", Theme.Accent, Theme.AccentText, 20f, 18f, Theme.AccentShadow, 4f, Replay);
+            // the label must not be empty here: Ui.Btn makes no Text for "", and OnShow would have nothing to write into
+            replay = Ui.Btn(card, "REPLAY LEVEL " + LastLevel, Theme.Accent, Theme.AccentText, 20f, 18f, Theme.AccentShadow, 4f, Replay);
             Ui.Size(replay, 0f, 56f);
             replayLabel = replay.GetComponentInChildren<Text>();
 

@@ -401,7 +401,7 @@ namespace ArrowPuzzle
 
         void ShowFoundationCheck()
         {
-            var t = Ui.Label(SafeRoot, "ARROW PUZZLE\nfoundation ready", 34, Theme.Ink, Weight.Bold);
+            var t = Ui.Label(SafeRoot, "ARROW ESCAPE\nfoundation ready", 34, Theme.Ink, Weight.Bold);
             Ui.Fill(t.rectTransform);
             t.alignment = TextAnchor.MiddleCenter;
         }

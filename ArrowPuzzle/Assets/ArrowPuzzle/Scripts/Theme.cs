@@ -5,7 +5,7 @@ namespace ArrowPuzzle
     public enum Weight { Medium, Semi, Bold, Title } // Title = Lilita One (reskin titles and numbers)
 
     /// <summary>
-    /// Look & feel, matched to the "Arrow Puzzle UI" design (390 px wide phone artboards).
+    /// Look & feel, matched to the "Arrow Escape UI" design (390 px wide phone artboards).
     /// All layout numbers in the scripts are design pixels; D() converts them to canvas units
     /// (the canvas is 1080 units wide, so 1 design px = K units).
     /// </summary>
