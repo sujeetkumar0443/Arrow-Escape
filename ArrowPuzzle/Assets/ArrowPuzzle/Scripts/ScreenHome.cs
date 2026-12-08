@@ -8,7 +8,7 @@ namespace ArrowPuzzle
     /// <summary>
     /// Home, reskin "game style" (ReskinDesign/Home.html): skips pill, coin pill with "+", Settings; the level card with
     /// the current level's real board, the red LEVEL ribbon, HARD on every 10th level and two arrows that step through
-    /// the unlocked levels; the green PLAY (breathing); the Shapes / Home / Themes tab bar above the banner.
+    /// the unlocked levels; the green PLAY (shine and breathing); the Shapes / Home / Themes tab bar above the banner.
     /// Tapping the card opens Shapes. The skips pill gives +2 skips by rewarded ad when none are left.
     /// Dev route (Editor / Development Build): hold the coin pill 1 s, or tap it 7 times in 3 s.
     /// </summary>
@@ -34,7 +34,6 @@ namespace ArrowPuzzle
         // ---- animations
         const float RingPeriod = 1.4f, RingGrow = 0.4f, RingAlpha = 0.25f;
         const float PopTime = 0.2f, PopScale = 1.12f;
-        const float BreathPeriod = 1.8f, BreathAmp = 0.03f;
 
         const int SkipBonus = 2;
         const int HardEvery = 10; // Campaign.D: every 10th level is a boss level
@@ -209,12 +208,13 @@ namespace ArrowPuzzle
 
         void BuildPlay()
         {
-            // playRoot (breathes) > 3D button (press squash)
+            // playRoot (placed by Layout) > 3D button (press squash; AddShine: sweep and breathing)
             playRoot = Ui.New(Root, "Play");
             RectTransform content;
             var button = ReskinKit.Button3D(playRoot, "Button", Theme.GreenTop, Theme.GreenBottom, Theme.GreenEdge, 30f, 30f, 28f,
                                             Play, out content);
             Ui.Fill(button);
+            ReskinKit.AddShine(button, 0.8f, true);
             var icon = ReskinKit.Icon(content, "play", 30f);
             icon.rectTransform.anchoredPosition = new Vector2(Theme.D(-50f), 0f);
             var label = ReskinKit.Title(content, "PLAY", 44f, Theme.OnColor, 2f, 3.5f);
@@ -461,7 +461,6 @@ namespace ArrowPuzzle
             // under the tab bar, down past the safe area to the screen's edge
             At(underTabs, 0f, h - under, 390f, under + 200f);
 
-            playRoot.localScale = Vector3.one;
             At(playRoot, PlayX, playTop, PlayW, PlayH);
 
             At(card, CardX, cardTop, CardW, cardH);
@@ -547,14 +546,11 @@ namespace ArrowPuzzle
 
         // ------------------------------------------------------------------ per frame
 
-        /// <summary>From HomeTicker.Update: layout check, PLAY breathing, the pulsing ring and the pick pop.</summary>
+        /// <summary>From HomeTicker.Update: layout check, the pulsing ring and the pick pop.</summary>
         void Tick()
         {
             Layout();
             float t = Time.unscaledTime, dt = Time.unscaledDeltaTime;
-
-            float breath = 1f + BreathAmp * (0.5f - 0.5f * Mathf.Cos(t * Mathf.PI * 2f / BreathPeriod));
-            playRoot.localScale = new Vector3(breath, breath, 1f);
 
             float k = Mathf.Repeat(t, RingPeriod) / RingPeriod;
             float grow = RingGrow * EaseOutCubic(k);

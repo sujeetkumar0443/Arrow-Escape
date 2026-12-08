@@ -281,6 +281,24 @@ namespace ArrowPuzzle
             return root;
         }
 
+        public const float ShinePeriod = 3f;
+
+        /// <summary>
+        /// A soft diagonal sweep across a Button3D every ShinePeriod s, under its label and clipped by its face (so it
+        /// follows the press squash). pulse: the whole button also breathes gently, on a child of its root, which leaves
+        /// the root's own scale to the screen's layout. phaseSeconds delays the first sweep.
+        /// </summary>
+        public static void AddShine(RectTransform button, float phaseSeconds = 0f, bool pulse = false)
+        {
+            var face = (RectTransform)button.GetComponent<Press3D>().face.Find("Fill");
+            Ui.AddSweep(face, phaseSeconds).period = ShinePeriod;
+            if (!pulse) return;
+            var breath = Ui.New(button, "Pulse");
+            Ui.Fill(breath);
+            while (button.GetChild(0) != breath) button.GetChild(0).SetParent(breath, false); // keeps their order
+            breath.gameObject.AddComponent<Pulse>();
+        }
+
         /// <summary>
         /// The glossy bar near the top of a button face of corner radius r. It keeps a margin from the face's edge, also
         /// round the corners (round buttons get a short wide oval), and the face masks it, so it cannot reach outside.
@@ -645,6 +663,18 @@ namespace ArrowPuzzle
             if (face == null) return;
             face.anchoredPosition = new Vector2(0f, -Theme.D(down));
             face.localScale = new Vector3(sx, sy, 1f);
+        }
+    }
+
+    /// <summary>A gentle, endless scale pulse (unscaled time).</summary>
+    public class Pulse : MonoBehaviour
+    {
+        const float Period = 1.8f, Amount = 0.03f;
+
+        void Update()
+        {
+            float s = 1f + Amount * (0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * Mathf.PI * 2f / Period));
+            transform.localScale = new Vector3(s, s, 1f);
         }
     }
 

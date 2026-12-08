@@ -221,7 +221,7 @@ namespace ArrowPuzzle
             Ui.PlaceD(label.rectTransform, Ui.C, new Vector2(-19f, 1f), new Vector2(110f, 46f));
             var arrow = ReskinKit.Icon(inside, "play", 32f);
             arrow.rectTransform.anchoredPosition = new Vector2(Theme.D(46f), 0f);
-            Ui.AddShimmer(inside, 28f, ButtonsT1); // first sweep once the button is in
+            ReskinKit.AddShine(nextRt, ButtonsT1, true); // first sweep once the button is in
 
             // MREC frame under the row, in the safe rect (not the body: the ad is a native view and never slides or
             // shakes); placed per show (OnShow), shown once the body is in place

@@ -105,7 +105,7 @@ namespace ArrowPuzzle
                                           26f, 23f, WatchAd, out inside);
             Ui.PlaceD(reviveRt, Ui.C, Vector2.zero, new Vector2(ReviveW, ReviveH));
             reviveLabel = new IconLabel(inside, "video", 30f, WatchText, 32f);
-            Ui.AddShimmer(inside, 26f, ButtonsT0 + ButtonsTime); // first sweep once visible
+            ReskinKit.AddShine(reviveRt, ButtonsT0 + ButtonsTime); // first sweep once visible
             reviveGroup = reviveBox.gameObject.AddComponent<CanvasGroup>();
 
             // 5. Skip
@@ -160,7 +160,7 @@ namespace ArrowPuzzle
             Ui.Fill(skipBadgeText.rectTransform);
             skipLabel.SetTail(badge.rectTransform, BadgeD);
 
-            Ui.AddShimmer(inside, 22f, ButtonsT0 + ButtonsTime + 1.3f); // out of step with the revive's sweep
+            ReskinKit.AddShine(skipRt, ButtonsT0 + ButtonsTime + 1.3f); // out of step with the revive's sweep
             skipGroup = skipRt.gameObject.AddComponent<CanvasGroup>();
         }
 

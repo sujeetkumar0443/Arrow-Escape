@@ -210,9 +210,14 @@ namespace ArrowPuzzle
             clip.gameObject.AddComponent<LayoutElement>().ignoreLayout = true; // buttons have a layout group
             clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             clip.transform.SetAsLastSibling(); // above label and icon
+            return AddSweep(clip.rectTransform, phaseSeconds);
+        }
 
-            var main = ShimmerStripe(clip.transform, ShimmerPeak);
-            var trail = ShimmerStripe(clip.transform, 0.35f);
+        /// <summary>The two sweeping stripes inside an existing masked rect (which must clip them itself).</summary>
+        public static Shimmer AddSweep(RectTransform clip, float phaseSeconds = 0f)
+        {
+            var main = ShimmerStripe(clip, ShimmerPeak);
+            var trail = ShimmerStripe(clip, 0.35f);
 
             var sh = clip.gameObject.AddComponent<Shimmer>();
             sh.main = main;
@@ -285,6 +290,7 @@ namespace ArrowPuzzle
     {
         public RectTransform main, trail;
         public float phase;
+        public float period = Ui.ShimmerPeriod;
 
         RectTransform rt;
         Vector2 lastSize = new Vector2(-1f, -1f);
@@ -312,7 +318,7 @@ namespace ArrowPuzzle
             Vector2 size = rt.rect.size;
             if (size != lastSize) Resize(size);
 
-            float u = Mathf.Repeat(Time.unscaledTime - t0 - phase, Ui.ShimmerPeriod);
+            float u = Mathf.Repeat(Time.unscaledTime - t0 - phase, period);
             Place(u < Ui.ShimmerSweep ? Mathf.SmoothStep(0f, 1f, u / Ui.ShimmerSweep) : 0f); // rest = parked off the left edge
         }
 

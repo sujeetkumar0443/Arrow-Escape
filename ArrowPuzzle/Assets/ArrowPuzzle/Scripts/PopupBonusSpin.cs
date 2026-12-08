@@ -198,7 +198,7 @@ namespace ArrowPuzzle
                                          27f, 26f, OnClaim, out inside);
             Ui.PlaceD(claimRt, Ui.C, Vector2.zero, new Vector2(ClaimW, ClaimH));
             claimLabel = new IconLabel(inside, "video", 32f, "CLAIM x10", 38f);
-            Ui.AddShimmer(inside, 28f, OpenDone);
+            ReskinKit.AddShine(claimRt, OpenDone);
             claimGroup = claimBox.gameObject.AddComponent<CanvasGroup>();
         }
 
