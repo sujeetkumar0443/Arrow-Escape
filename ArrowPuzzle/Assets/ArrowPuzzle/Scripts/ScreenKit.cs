@@ -224,6 +224,12 @@ namespace ArrowPuzzle
             }
         }
 
+        /// <summary>Short horizontal shake of any rect (not enough coins).</summary>
+        public static void Shake(RectTransform rt)
+        {
+            if (rt != null) GameApp.I.StartCoroutine(ShakeRoutine(rt));
+        }
+
         static IEnumerator ShakeRoutine(RectTransform rt)
         {
             Vector2 p0 = rt.anchoredPosition;

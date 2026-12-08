@@ -106,6 +106,8 @@ namespace ArrowPuzzle
         public static readonly Color LockedArrow = Hex("#B6C1DE"), LockedText = Hex("#D6DEF5");
         public static readonly Color LockedCard = new Color(16f / 255f, 30f / 255f, 100f / 255f, 0.45f);
         public static readonly Color CardStarDimTop = Hex("#B9C3E0"), CardStarDimBottom = Hex("#8794C0");
+        // reskin Themes: a card of a theme not in use
+        public static readonly Color ThemeCard = new Color(1f, 1f, 1f, 0.22f);
         // default theme arrow colours of the reskin
         public static readonly Color[] GameArrows = { Hex("#FF3D68"), Hex("#2F7FF0"), Hex("#19A866"), Hex("#FF8A10"), Hex("#8E4BF0"), Hex("#1A2766") };
 

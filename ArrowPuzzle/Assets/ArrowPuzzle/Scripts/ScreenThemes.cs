@@ -1,68 +1,116 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace ArrowPuzzle
 {
     /// <summary>
-    /// THEMES: header (back, title, live coin pill), subtitle, a scrolling 2-column grid of the six theme cards. Each card
-    /// shows a heart board drawn in that theme (gradient background, its Lines, Zones colours, Night glow), the name and
-    /// one button: IN USE (teal, check, teal ring) / USE (Panel) / price (gold, coin) / WATCH AD (purple, play). Buying
-    /// or watching unlocks and applies the theme; applying rebuilds every screen in the new colours.
-    /// Open with ScreenThemes.Open(); back returns to the screen that opened it.
+    /// THEMES, reskin "game style" (ReskinDesign/Themes.html): back, the purple THEMES ribbon, the coin pill, a scrolling
+    /// 2-column grid of the six theme cards and the tab bar above the banner. Each card shows the first shape's board drawn in that
+    /// theme (gradient background, its Lines, Zones colours, Night glow), the name and one button: IN USE (green, check;
+    /// the card is gold) / USE (blue) / price (orange, coin) / FREE (purple, video: one rewarded ad). A theme not owned
+    /// also has a lock on its picture. Buying or watching unlocks and applies the theme; applying rebuilds every screen
+    /// in the new colours. Open with ScreenThemes.Open(); back returns to the screen that opened it.
     /// </summary>
     public class ScreenThemes : AppScreen
     {
-        const float CardW = 169f, CardH = 262f, Gap = 12f, CardR = 22f, EdgeD = 5f, Pad = 10f;
-        const float PreviewH = 150f, PreviewR = 16f, NameH = 26f, BtnH = 44f, RingW = 3f;
-        const int PreviewShape = 0; // the heart's thumbnail
-        static readonly Color InUse = Theme.Hex("#2EC4B6"), InUseEdge = Theme.Hex("#1F8E84");
-        static readonly Color GoldPill = Theme.Hex("#FFB703"), GoldEdge = Theme.Hex("#C98410"), GoldInk = Theme.Hex("#3A2600");
-        static readonly Color AdPurple = Theme.Hex("#9B5DE5"), AdPurpleEdge = Theme.Hex("#6E3BB8");
+        // all numbers are the design's px on a 390 x 844 screen
+        const float CardW = 172f, CardH = 188f, CardR = 22f, Lip = 5f;
+        const float PitchX = 182f, PitchY = 196f, GridX = 18f;
+        const float ViewTop = 150f, PadTop = 10f, PadBottom = 24f; // first card at y 160; room over the raised tab
+        const float PicW = 148f, PicH = 100f, PicTop = 13f, PicR = 16f, PicBorder = 3f;
+        const float NameTop = 119f, NameH = 22f;
+        const float BtnW = 136f, BtnH = 36f, BtnTop = 145f, BtnR = 14f;
+        const float CoinTextMax = 48f, ToastGap = 4f;
+        const int PreviewShape = 0; // the first shape's thumbnail
+        static readonly Vector2 PreviewSize = new Vector2(132f, 86f);
+        static readonly string[] Order = { "cream", "paper", "ocean", "sunset", "night", "zones" }; // the design's order
 
+        static readonly Vector3[] corners = new Vector3[4];
         static string pendingToast; // shown by the rebuilt screen after a theme switch
 
-        ScreenKit.CoinPill coins;
-        ScreenKit.Toast toast;
+        RectTransform backdrop, underTabs, tabs, view, content, coinPill;
         ScrollRect scroll;
-        RectTransform view;
+        Text coins;
+        ScreenKit.Toast toast;
         readonly List<RectTransform> previewHolders = new List<RectTransform>();
         readonly List<GameObject> previews = new List<GameObject>();
         int adRequest;
 
-        /// <summary>Entry point (Home in Step 8, the dev list for now).</summary>
         public static void Open() { GameApp.I.Show("ScreenThemes"); }
+
+        // ------------------------------------------------------------------ build
 
         protected override void Build()
         {
-            ScreenKit.Background(Root);
+            backdrop = Ui.New(Root, "Backdrop");
+            var sky = Ui.Img(backdrop, "Sky", ReskinKit.Sky, Color.white);
+            sky.raycastTarget = false;
+            Ui.Fill(sky.rectTransform);
+            ReskinKit.ArrowPattern(backdrop);
+
+            underTabs = ReskinKit.Box(Root, "UnderTabs", Theme.TabBottom, 0.5f).rectTransform; // behind the banner
             BannerPlaceholder.Create(Root);
-            coins = ScreenKit.Header(Root, "THEMES", "Pick the look of your puzzles", () => ScreenKit.GoBack("ScreenThemes"));
 
-            RectTransform content;
             scroll = ScreenKit.Scroll(Root, out view, out content);
-            ScreenKit.Grid(content, 2, new Vector2(CardW, CardH), Gap, 6f, 16f);
-            foreach (var t in Themes.All) BuildCard(content, t);
+            // the cards are placed by hand, so the content's height is too
+            Object.DestroyImmediate(content.GetComponent<ContentSizeFitter>());
+            for (int i = 0; i < Order.Length; i++) BuildCard(i, Themes.Get(Order[i]));
+            int rows = (Order.Length + 1) / 2;
+            content.sizeDelta = new Vector2(0f, Theme.D(PadTop + rows * PitchY - (PitchY - CardH) + PadBottom));
 
-            coins.Rt.SetAsLastSibling();
+            BuildHeader();
+            tabs = ReskinKit.TabBar(Root, 2, OnTab);
             toast = new ScreenKit.Toast(Root);
         }
 
-        void BuildCard(RectTransform content, ThemeData t)
+        void BuildHeader()
+        {
+            RectTransform inner;
+            var back = ReskinKit.Button3D(Root, "Back", Theme.OrangeTop, Theme.OrangeBottom, Theme.OrangeEdge, 27f, 5f, 16f,
+                                          () => OnBack(), out inner);
+            ReskinKit.At(back, 16f, 20f, 54f, 54f);
+            ReskinKit.Icon(inner, "caret_left", 28f);
+
+            var ribbon = ReskinKit.Ribbon(Root, 180f, Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge, "THEMES", 28f);
+            ribbon.anchoredPosition = new Vector2(0f, -Theme.D(47f));
+
+            // the coin pill, in one rect so it can shake as a whole
+            coinPill = Ui.New(Root, "Coins");
+            ReskinKit.At(coinPill, 276f, 101f, 96f, 46f);
+            var pill = ReskinKit.Box(coinPill, "Pill", Theme.HudFill, 20f);
+            ReskinKit.At(pill.rectTransform, 6f, 3f, 90f, 40f);
+            var edge = ReskinKit.Outline(pill.rectTransform, Theme.HudEdge, 20f, 2f);
+            Ui.Fill(edge.rectTransform);
+            var coin = ReskinKit.Icon(coinPill, "coin", 32f);
+            ReskinKit.At(coin.rectTransform, 4f, 4f, 38f, 38f);
+            coins = ReskinKit.Title(coinPill, "0", 20f, Theme.OnColor, 2f, 3.5f);
+            coins.horizontalOverflow = HorizontalWrapMode.Overflow;
+            ReskinKit.At(coins.rectTransform, 36f, 9f, 50f, 28f);
+        }
+
+        // ------------------------------------------------------------------ cards
+
+        void BuildCard(int i, ThemeData t)
         {
             bool owned = Save.IsThemeOwned(t.Id);
             bool inUse = Theme.Current != null && Theme.Current.Id == t.Id;
 
             var slot = Ui.New(content, "Theme_" + t.Id);
-            if (inUse) ScreenKit.Ring(slot, InUse, CardR, RingW);
-            var card = ScreenKit.Card(slot, CardR, EdgeD);
-            card.raycastTarget = false;
-            var crt = card.rectTransform;
+            ReskinKit.At(slot, GridX + (i % 2) * PitchX, PadTop + (i / 2) * PitchY, CardW, CardH);
 
-            // preview frame: the theme's background (gradient sprite, or solid) in a rounded mask
-            var frame = ScreenKit.Rounded(crt, "Frame", Color.white, PreviewR);
-            frame.raycastTarget = false;
-            Ui.PlaceD(frame.rectTransform, Ui.TC, new Vector2(0.5f, 1f), new Vector2(0f, -Pad), new Vector2(CardW - Pad * 2f, PreviewH));
+            var sprite = inUse ? ReskinKit.CardFace(CardW, CardH, CardR, Lip, Theme.YellowTop, Theme.YellowBottom)
+                               : ReskinKit.CardFace(CardW, CardH, CardR, Lip, Theme.ThemeCard, Theme.ThemeCard);
+            var face = Ui.Img(slot, "Card", sprite, Color.white);
+            face.raycastTarget = false;
+            ReskinKit.At(face.rectTransform, 0f, 0f, CardW, CardH + Lip);
+
+            // picture: the theme's background (gradient sprite, or solid) inside a rounded mask
+            var border = ReskinKit.Box(slot, "Picture", Theme.PictureEdge, PicR);
+            ReskinKit.At(border.rectTransform, (CardW - PicW) * 0.5f, PicTop, PicW, PicH);
+            var frame = ReskinKit.Box(border.rectTransform, "Frame", Color.white, PicR - PicBorder);
+            ReskinKit.Inset(frame.rectTransform, PicBorder, PicBorder, PicBorder, PicBorder);
             frame.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             var bgSprite = Theme.BgSprite(t);
             var bg = Ui.Img(frame.rectTransform, "Bg", bgSprite, bgSprite != null ? Color.white : t.BgTop);
@@ -74,44 +122,56 @@ namespace ArrowPuzzle
 
             if (!owned)
             {
-                var badge = Ui.Img(frame.rectTransform, "Lock", Theme.CircleHD, Theme.Panel);
+                // on the card, over the picture's corner
+                var badge = Ui.Img(slot, "Lock", Theme.CircleHD, Theme.Navy);
                 badge.raycastTarget = false;
-                Ui.PlaceD(badge.rectTransform, Ui.TR, new Vector2(1f, 1f), new Vector2(-8f, -8f), new Vector2(30f, 30f));
-                var li = Icons.Make(badge.rectTransform, Icon.Lock, Theme.PanelText, 16f);
-                Ui.PlaceD(li, Ui.C, Vector2.zero, new Vector2(16f, 16f));
+                ReskinKit.At(badge.rectTransform, CardW - 36f, 5f, 30f, 30f);
+                ReskinKit.Icon(badge.rectTransform, "lock", 22f);
             }
 
-            var name = Ui.Label(crt, t.Name, 20f, Theme.Ink, Weight.Bold);
-            Ui.PlaceD(name.rectTransform, Ui.TC, new Vector2(0.5f, 1f), new Vector2(0f, -(Pad + PreviewH + 6f)), new Vector2(CardW - Pad * 2f, NameH));
+            var name = ReskinKit.Title(slot, t.Name, 20f, Theme.OnColor, 2f, 3.5f);
+            ReskinKit.At(name.rectTransform, 0f, NameTop, CardW, NameH);
 
-            // the button
+            BuildButton(slot, t, owned, inUse);
+        }
+
+        void BuildButton(RectTransform slot, ThemeData t, bool owned, bool inUse)
+        {
             string id = t.Id;
-            Color face, edge, ink;
-            string label;
-            Icon? icon = null;
-            System.Action act;
-            if (inUse) { face = InUse; edge = InUseEdge; ink = Theme.OnColor; label = "IN USE"; icon = Icon.Check; act = null; }
+            if (inUse)
+            {
+                RectTransform c;
+                var b = Button(slot, Theme.GreenTop, Theme.GreenBottom, Theme.GreenEdge, () => { }, out c);
+                new IconLabel(c, "check", 20f, "IN USE", 18f);
+                b.GetComponent<Button>().interactable = false;
+                b.GetComponent<Press3D>().enabled = false;
+            }
             else if (owned)
             {
-                // Panel pill; on dark themes Panel is close to the card colour, so it is lifted towards the ink a little
-                bool dark = Theme.Current != null && Theme.Current.Dark;
-                face = dark ? Color.Lerp(Theme.Panel, Theme.Ink, 0.18f) : Theme.Panel;
-                edge = Theme.PanelEdge; ink = Theme.PanelText; label = "USE"; act = () => Use(id);
+                RectTransform c;
+                Button(slot, Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, () => Use(id), out c);
+                var label = ReskinKit.Title(c, "USE", 18f, Theme.OnColor, 2f, 3.5f);
+                Ui.Fill(label.rectTransform);
             }
-            else if (t.UnlockByAd) { face = AdPurple; edge = AdPurpleEdge; ink = Theme.OnColor; label = "WATCH AD"; icon = Icon.Play; act = () => WatchAd(id); }
-            else { face = GoldPill; edge = GoldEdge; ink = GoldInk; label = t.PriceCoins.ToString(); act = () => Buy(id); }
-
-            var btn = Ui.Btn(crt, label, face, ink, 18f, BtnH * 0.5f, edge, 3f, act ?? (() => { }), icon, 18f);
-            Ui.PlaceD((RectTransform)btn.transform, Ui.BC, new Vector2(0.5f, 0f), new Vector2(0f, Pad + 3f), new Vector2(CardW - Pad * 2f, BtnH));
-            if (!owned && !t.UnlockByAd)
+            else if (t.UnlockByAd)
             {
-                // coin icon before the price
-                var c = ScreenKit.Coin(btn.transform, 22f);
-                c.SetAsFirstSibling();
-                c.gameObject.AddComponent<LayoutElement>().preferredWidth = Theme.D(22f);
-                c.GetComponent<LayoutElement>().preferredHeight = Theme.D(22f);
+                RectTransform c;
+                Button(slot, Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge, () => WatchAd(id), out c);
+                new IconLabel(c, "video", 22f, "FREE", 18f);
             }
-            if (inUse) btn.interactable = false;
+            else
+            {
+                RectTransform c;
+                Button(slot, Theme.OrangeTop, Theme.OrangeBottom, Theme.OrangeEdge, () => Buy(id), out c);
+                new IconLabel(c, "coin", 22f, t.PriceCoins.ToString(), 18f);
+            }
+        }
+
+        static RectTransform Button(RectTransform slot, Color top, Color bottom, Color edge, System.Action onClick, out RectTransform inner)
+        {
+            var b = ReskinKit.Button3D(slot, "Button", top, bottom, edge, BtnR, 14f, 11f, onClick, out inner);
+            ReskinKit.At(b, (CardW - BtnW) * 0.5f, BtnTop, BtnW, BtnH);
+            return b;
         }
 
         // ------------------------------------------------------------------ actions
@@ -128,7 +188,7 @@ namespace ArrowPuzzle
             var t = Themes.Get(id);
             if (!Save.SpendCoins(t.PriceCoins, "theme " + id))
             {
-                coins.Shake();
+                ScreenKit.Shake(coinPill);
                 toast.Show("Not enough coins", ToastY());
                 return;
             }
@@ -156,28 +216,30 @@ namespace ArrowPuzzle
             });
         }
 
-        static float ToastY() { return ScreenKit.BottomD() + 14f; }
+        static float ToastY() { return Ads.BannerHeightDesign + ReskinKit.TabsH + ToastGap; }
+
+        void OnTab(int tab)
+        {
+            if (tab == 0) ScreenShapes.Open();
+            else GameApp.I.Show("ScreenHome");
+        }
 
         // ------------------------------------------------------------------ show / hide
 
         public override void OnShow()
         {
-            Save.CoinsChanged -= OnCoins;
-            Save.CoinsChanged += OnCoins;
+            Save.CoinsChanged -= SetCoins;
+            Save.CoinsChanged += SetCoins;
             Ads.BannerHeightChanged -= Layout;
             Ads.BannerHeightChanged += Layout;
             Ads.Banner(true, "ScreenThemes");
-            coins.Refresh();
+            SetCoins();
             Layout();
 
             // previews: drawn once per visit, freed on hide
             var heart = Campaign.Thumb(PreviewShape);
-            for (int i = 0; i < previewHolders.Count && i < Themes.All.Length; i++)
-            {
-                var h = previewHolders[i];
-                var size = new Vector2(CardW - Pad * 2f - 16f, PreviewH - 16f);
-                previews.Add(LevelPreview.Create(h, heart, Themes.All[i], size, false).gameObject);
-            }
+            for (int i = 0; i < previewHolders.Count && i < Order.Length; i++)
+                previews.Add(LevelPreview.Create(previewHolders[i], heart, Themes.Get(Order[i]), PreviewSize, false).gameObject);
 
             if (pendingToast != null)
             {
@@ -188,7 +250,7 @@ namespace ArrowPuzzle
 
         public override void OnHide()
         {
-            Save.CoinsChanged -= OnCoins;
+            Save.CoinsChanged -= SetCoins;
             Ads.BannerHeightChanged -= Layout;
             Ads.Banner(false, "ScreenThemes");
             adRequest++;
@@ -203,8 +265,37 @@ namespace ArrowPuzzle
             return true;
         }
 
-        void OnCoins() { coins.Refresh(); }
+        void SetCoins()
+        {
+            coins.text = Save.Coins.ToString("N0", CultureInfo.InvariantCulture);
+            float k = Mathf.Min(1f, Theme.D(CoinTextMax) / Mathf.Max(1f, coins.preferredWidth));
+            coins.rectTransform.localScale = new Vector3(k, k, 1f);
+        }
 
-        void Layout() { ScreenKit.FitView(view, scroll, 0f); }
+        /// <summary>The tab bar above the banner, the grid between the header and the bar; scrolled to the top.</summary>
+        void Layout()
+        {
+            float under = Ads.BannerHeightDesign;
+            FitBackdrop();
+            Ui.PlaceD(tabs, Ui.BC, new Vector2(0.5f, 0f), new Vector2(0f, under), new Vector2(390f, ReskinKit.TabsH));
+            // under the tab bar, down past the safe area to the screen's edge
+            Ui.PlaceD(underTabs, Ui.BC, new Vector2(0.5f, 1f), new Vector2(0f, under), new Vector2(390f, under + 200f));
+            view.offsetMin = new Vector2(0f, Theme.D(under + ReskinKit.TabBarH));
+            view.offsetMax = new Vector2(0f, -Theme.D(ViewTop));
+            scroll.StopMovement();
+            content.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>The backdrop covers the whole canvas (Root is the safe area), as on Home.</summary>
+        void FitBackdrop()
+        {
+            GameApp.I.CanvasRoot.GetWorldCorners(corners);
+            Vector2 bl = Root.InverseTransformPoint(corners[0]);
+            Vector2 tr = Root.InverseTransformPoint(corners[2]);
+            Vector2 min = Root.rect.min;
+            backdrop.anchorMin = backdrop.anchorMax = backdrop.pivot = Vector2.zero;
+            backdrop.anchoredPosition = bl - min;
+            backdrop.sizeDelta = tr - bl;
+        }
     }
 }
