@@ -19,9 +19,11 @@ namespace ArrowPuzzle
 
         // ---- level card: 26 from the left, 338 x 430 at y 128; the picture box inside it
         const float CardX = 26f, CardW = 338f, CardR = 30f, CardTop = 128f, CardTopSmall = 112f, CardMinH = 200f;
-        const float PicX = 20f, PicW = 298f, PicR = 22f, PicTop = 58f, PicTopSmall = 46f, PicBottom = 74f, PicBottomSmall = 58f;
-        const float CaptionUp = 45f, CaptionUpSmall = 33f; // caption / step button centres above the card's bottom
-        const float StepD = 36f, StepX = 133f, StepDisabledAlpha = 0.35f;
+        const float PicX = 20f, PicW = 298f, PicR = 22f, PicTop = 58f, PicTopSmall = 46f, PicBottom = 74f, PicBottomSmall = 62f;
+        const float CaptionUp = 45f, CaptionUpSmall = 38f; // caption / step button centres above the card's bottom
+        const float StepD = 36f, StepSide = PicX;                    // both arrows this far in from the card's edges
+        const float StepX = CardW * 0.5f - StepSide - StepD * 0.5f;  // their centres from the card's centre
+        const float StepFade = 0.6f, StepIconAlpha = 0.75f;          // disabled: washed towards the panel colour
 
         // ---- PLAY and the gaps under the card; on short screens they close up (Compact)
         const float PlayX = 45f, PlayW = 300f, PlayH = 92f;
@@ -398,18 +400,32 @@ namespace ArrowPuzzle
             Fit(levelTitle, 184f);
             hardTag.gameObject.SetActive(selected % HardEvery == 0);
 
-            SetStep(prevGroup, selected > 1);
-            SetStep(nextGroup, selected < unlocked);
+            SetStep(prev, prevGroup, selected > 1);
+            SetStep(next, nextGroup, selected < unlocked);
 
             caption.text = Campaign.TypeTitle(selected); // the arrow count follows with the picture
             if (previewSize.x > 0f) DrawPreview(previewSize);
         }
 
-        static void SetStep(CanvasGroup g, bool on)
+        /// <summary>
+        /// A step arrow on or off. Off is the same button with every layer washed out and still opaque (a see-through
+        /// group would show the navy base through the face).
+        /// </summary>
+        static void SetStep(RectTransform button, CanvasGroup g, bool on)
         {
-            g.alpha = on ? 1f : StepDisabledAlpha;
             g.interactable = g.blocksRaycasts = on;
+            Color navy = Wash(Theme.Navy, on);
+            button.Find("Block").GetComponent<Image>().color = navy;
+            button.Find("Press/Face").GetComponent<Image>().color = navy;
+            button.Find("Press/InnerEdge").GetComponent<Image>().color = Wash(Theme.BlueEdge, on);
+            var fill = button.Find("Press/Fill").GetComponent<VerticalGradient>();
+            fill.top = Wash(Theme.BlueTop, on);
+            fill.bottom = Wash(Theme.BlueBottom, on);
+            fill.GetComponent<Image>().SetVerticesDirty();
+            button.Find("Press/Content").GetChild(0).GetComponent<Image>().color = new Color(1f, 1f, 1f, on ? 1f : StepIconAlpha);
         }
+
+        static Color Wash(Color c, bool on) { return on ? c : Color.Lerp(c, Theme.PanelBottom, StepFade); }
 
         void Step(int dir)
         {
