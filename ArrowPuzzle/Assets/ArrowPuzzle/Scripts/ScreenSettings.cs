@@ -1,97 +1,107 @@
 using System;
-using System.Collections;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ArrowPuzzle
 {
     /// <summary>
-    /// Settings screen: back button + title, GAME (Sound and Vibration switches), MORE (Share / Rate us / Music credits
-    /// / Privacy options, the last only where UMP requires it), version line. The content scrolls between the header and the banner, which this screen keeps on.
-    /// Back (button or phone key) returns to the screen that opened it. Opened from Home only: ScreenGame.OnShow
+    /// SETTINGS, reskin "game style" (ReskinDesign/Settings.html): a popup-style panel over the dimmed sky with the purple
+    /// ribbon and the Close X, the Sound / Music / Vibration switches, SHARE and RATE, MUSIC CREDITS (only when credits
+    /// exist), PRIVACY OPTIONS (only where UMP requires it) and the version line. It is a screen (not IsPopup), so it
+    /// keeps its banner; the whole block scales down when a short screen needs it.
+    /// Close (or the phone's back key) returns to the screen that opened it. Opened from Home only: ScreenGame.OnShow
     /// starts its level again, so a trip here from the game would restart the level.
     /// </summary>
     public class ScreenSettings : AppScreen
     {
-        // header (design px): back button 56, 22 below the safe-area top, title next to it
-        const float Side = 20f, HeaderTop = 22f, BackD = 56f, BackEdge = 3f, TitleGap = 14f;
+        // all numbers are the design's px on a 390 x 844 screen
+        const float PanelX = 24f, PanelY = 150f, PanelW = 342f, PanelR = 30f, PanelBlock = 8f;
+        const float RibbonTop = 120f, RibbonW = 210f, RibbonY = 149f;
+        const float RowX = 46f, RowY = 210f, RowPitch = 80f, RowW = 298f, RowH = 70f, RowR = 22f, RowBorder = 3f;
+        const float SwitchW = 86f, SwitchH = 44f, SwitchBorder = 3f, SwitchEdge = 5f, KnobD = 30f;
+        const float ShareY = 470f, ShareW = 140f, ShareH = 62f;
+        const float ExtraY = 550f, ExtraH = 58f, ExtraPitch = 78f; // the full-width buttons under SHARE / RATE
+        const float VersionGap = 28f, VersionH = 17f, PanelPad = 54f; // VersionGap: button bottom -> text; PanelPad: text top -> panel bottom
+        const float BannerGap = 8f, BottomPad = 16f, MinTop = 8f;
 
-        // scroll view: from under the header to BannerGap above the banner (BottomPad when there is no banner)
-        const float ViewTop = HeaderTop + BackD + 14f, BannerGap = 8f, BottomPad = 16f;
+        static readonly Vector3[] corners = new Vector3[4];
 
-        // lists (design px)
-        const float ListRadius = 26f, ListEdgeD = 5f, RowH = 76f, DividerH = 2f, RowPad = 16f;
-        const float IconBox = 46f, IconBoxRadius = 14f, IconD = 24f, LabelGap = 14f, LabelD = 23f, ChevronD = 20f;
-        const float SwitchW = 52f, SwitchH = 30f, SwitchPad = 18f;
-        const float ListW = 390f - Side * 2f;
+        RectTransform backdrop, card, panel, version, credits, privacy;
+        SwitchToggle sound, music, haptics;
 
-        SwitchView sound, musicSwitch, haptics;
-        GameObject privacyOptions, privacyDivider; // shown only where UMP requires privacy options (EEA / UK)
-        RectTransform view;
-        LayoutElement contentMin;
-        ScrollRect scroll;
+        // ------------------------------------------------------------------ build
 
         protected override void Build()
         {
-            var bg = Ui.Img(Root, "Bg", null, Theme.Bg);
-            Theme.PaintBg(bg);
-            bg.raycastTarget = false;
-            Ui.Fill(bg.rectTransform);
-            bg.rectTransform.offsetMin = new Vector2(0f, -Theme.D(400f)); // also under the insets
-            bg.rectTransform.offsetMax = new Vector2(0f, Theme.D(400f));
-            BannerPlaceholder.Create(Root); // just above the background, under everything else
+            backdrop = Ui.New(Root, "Backdrop");
+            var sky = Ui.Img(backdrop, "Sky", ReskinKit.Sky, Color.white);
+            sky.raycastTarget = false;
+            Ui.Fill(sky.rectTransform);
+            ReskinKit.ArrowPattern(backdrop);
+            var dim = Ui.Img(backdrop, "Dim", null, Theme.WinDim);
+            dim.raycastTarget = false;
+            Ui.Fill(dim.rectTransform);
+            BannerPlaceholder.Create(Root);
 
-            BuildHeader();
-            var content = BuildScroll();
+            // the popup, laid out in the design's px from its top; Layout() moves and scales it as a whole
+            card = Ui.New(Root, "Card");
+            Ui.PlaceD(card, Ui.TC, Vector2.zero, new Vector2(390f, 844f));
 
-            // GAME: switch rows
-            var game = Section(content, "Game");
-            sound = SwitchRow(game, Icon.Sound, Theme.Teal, "Sound", () => Save.Sound, v =>
+            panel = Ui.New(card, "Panel");
+            ReskinKit.Panel(panel, PanelR);
+
+            var ribbon = ReskinKit.Ribbon(card, RibbonW, Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge, "SETTINGS", 28f);
+            ribbon.anchoredPosition = new Vector2(0f, -Theme.D(RibbonY));
+
+            RectTransform inner;
+            var close = ReskinKit.Button3D(card, "Close", Theme.RedTop, Theme.RedBottom, Theme.RedEdge, 24f, 5f, 14f,
+                                           GoBack, out inner);
+            ReskinKit.At(close, 316f, 134f, 48f, 48f);
+            ReskinKit.Icon(inner, "close", 22f);
+
+            sound = SwitchRow(0, "speaker", "Sound", () => Save.Sound, v =>
             {
                 Save.Sound = v;
                 AnalyticsService.SettingsChanged("sound", v ? "on" : "off");
             });
-            Divider(game);
-            musicSwitch = SwitchRow(game, Icon.Music, Theme.LinkBlue, "Music", () => Save.Music, v =>
+            music = SwitchRow(1, "music", "Music", () => Save.Music, v =>
             {
                 MusicPlayer.SetEnabled(v);
                 AnalyticsService.SettingsChanged("music", v ? "on" : "off");
             });
-            Divider(game);
-            haptics = SwitchRow(game, Icon.Vibrate, Theme.Accent, "Vibration", () => Save.Haptics, v =>
+            haptics = SwitchRow(2, "vibrate", "Vibration", () => Save.Haptics, v =>
             {
                 Save.Haptics = v;
                 AnalyticsService.SettingsChanged("vibration", v ? "on" : "off");
             });
 
-            // MORE: link rows
-            var more = Section(content, "More");
-            LinkRow(more, Icon.Share, Theme.LinkBlue, "Share this game", AppLinks.Share);
-            Divider(more);
-            LinkRow(more, Icon.Star, Theme.ModeGold, "Rate us", AppLinks.Rate);
+            var share = ReskinKit.Button3D(card, "Share", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, 20f, 14f, 19f,
+                                           AppLinks.Share, out inner);
+            ReskinKit.At(share, RowX, ShareY, ShareW, ShareH);
+            ReskinKit.Title(inner, "SHARE", 22f, Theme.OnColor, 2f, 3.5f).rectTransform.sizeDelta = Vector2.zero;
+
+            var rate = ReskinKit.Button3D(card, "Rate", Theme.OrangeTop, Theme.OrangeBottom, Theme.OrangeEdge, 20f, 14f, 19f,
+                                          AppLinks.Rate, out inner);
+            ReskinKit.At(rate, RowX + RowW - ShareW, ShareY, ShareW, ShareH);
+            StarLabel(inner, "RATE");
+
             if (PopupMusicCredits.CreditsText.Length > 0)
-            {
-                Divider(more);
-                LinkRow(more, Icon.Music, Theme.ModeGold, "Music credits", () => GameApp.I.Open("PopupMusicCredits"));
-            }
-            // last row of the card, so no other row moves when it appears (the spacer below absorbs it)
-            privacyDivider = Divider(more);
-            privacyOptions = LinkRow(more, Icon.Shield, Theme.Teal, "Privacy options", OnPrivacyOptions);
+                credits = Wide("MusicCredits", "MUSIC CREDITS", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge,
+                               () => GameApp.I.Open("PopupMusicCredits"));
+            privacy = Wide("PrivacyOptions", "PRIVACY OPTIONS", Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge,
+                           OnPrivacyOptions);
 
-            // version, at the bottom of the view when everything fits (the spacer takes the free height)
-            var spacer = Ui.New(content, "Spacer");
-            spacer.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            var version = Ui.Label(content, "Arrow Escape: Tap Out · Version " + Application.version, 17f, Theme.FootNote, Weight.Medium);
-            Ui.Size(version, 0f, 24f);
+            var line = Ui.Label(card, "Arrow Escape: Tap Out · Version " + Application.version, 14f, Theme.FootText, Weight.Bold);
+            version = line.rectTransform;
 
+            RefreshPrivacyOptions();
             BannerDebug.Create(Root, "ScreenSettings"); // only when Ads.ShowBannerDebug
         }
 
         public override void OnShow()
         {
             sound.Refresh();
-            musicSwitch.Refresh();
+            music.Refresh();
             haptics.Refresh();
             RefreshPrivacyOptions();
             Ads.BannerHeightChanged -= Layout; // never twice
@@ -112,162 +122,144 @@ namespace ArrowPuzzle
             return true;
         }
 
-        /// <summary>To the screen that opened Settings; the map when there is none.</summary>
+        /// <summary>To the screen that opened Settings; Home when there is none.</summary>
         static void GoBack()
         {
             string prev = GameApp.I.PreviousScreen;
             if (string.IsNullOrEmpty(prev) || prev == "ScreenSettings" || !GameApp.I.Show(prev)) GameApp.I.Show("ScreenHome");
         }
 
-        // ------------------------------------------------------------------ build
+        // ------------------------------------------------------------------ layout
 
-        void BuildHeader()
-        {
-            var back = Ui.Btn(Root, "", Theme.Card, Theme.Ink, 0f, BackD * 0.5f, Theme.CardShadow, BackEdge, GoBack, Icon.Back, 24f);
-            Ui.PlaceD((RectTransform)back.transform, Ui.TL, new Vector2(Side, -HeaderTop), new Vector2(BackD, BackD));
-
-            var title = Ui.Label(Root, "Settings", 30f, Theme.Ink, Weight.Bold, TextAnchor.MiddleLeft);
-            float x = Side + BackD + TitleGap;
-            Ui.PlaceD(title.rectTransform, Ui.TL, new Vector2(0f, 0.5f), new Vector2(x, -(HeaderTop + BackD * 0.5f)),
-                      new Vector2(390f - x - Side, 40f));
-        }
-
-        /// <summary>View between the header and the banner; returns the content (full width, at least the view's height).</summary>
-        RectTransform BuildScroll()
-        {
-            var area = Ui.Img(Root, "View", null, Color.clear); // catches drags around the cards
-            view = area.rectTransform;
-            Ui.Fill(view);
-            scroll = area.gameObject.AddComponent<ScrollRect>();
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Elastic;
-            scroll.inertia = true;
-
-            var viewport = Ui.New(view, "Viewport");
-            Ui.Fill(viewport);
-            viewport.gameObject.AddComponent<RectMask2D>();
-            scroll.viewport = viewport;
-
-            var content = Ui.New(viewport, "Content");
-            content.anchorMin = new Vector2(0f, 1f);
-            content.anchorMax = new Vector2(1f, 1f);
-            content.pivot = new Vector2(0.5f, 1f);
-            content.sizeDelta = Vector2.zero;
-            Ui.Column(content, Side, 4f, ListEdgeD + 4f, 24f);
-            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            contentMin = content.gameObject.AddComponent<LayoutElement>();
-            scroll.content = content;
-            return content;
-        }
-
-        /// <summary>Fits the view between the header and the banner (or the safe-area bottom), scrolled to the top.</summary>
+        /// <summary>
+        /// Places the popup between the safe-area top and the banner: at the design's height when there is room, higher
+        /// (then smaller) when not. It is measured with PRIVACY OPTIONS shown, so nothing above moves when it appears.
+        /// </summary>
         void Layout()
         {
-            float h = Root.rect.height;
+            float h = Root.rect.height / Theme.K;
             if (h <= 0f) return;
+            FitBackdrop();
             float banner = Ads.BannerHeightDesign;
-            float bottom = Theme.D(banner > 0f ? banner + BannerGap : BottomPad);
-            float top = Theme.D(ViewTop);
-
-            view.offsetMin = new Vector2(0f, bottom);
-            view.offsetMax = new Vector2(0f, -top);
-            contentMin.minHeight = Mathf.Max(0f, h - top - bottom);
-            scroll.StopMovement();
-            scroll.content.anchoredPosition = Vector2.zero;
+            float free = h - (banner > 0f ? banner + BannerGap : BottomPad);
+            float tall = PanelBottom(credits != null ? 2 : 1) + PanelBlock - RibbonTop;
+            float scale = Mathf.Min(1f, (free - MinTop * 2f) / tall);
+            float top = Mathf.Clamp((free - tall * scale) * 0.5f, MinTop, RibbonTop);
+            card.localScale = new Vector3(scale, scale, 1f);
+            card.anchoredPosition = new Vector2(0f, Theme.D(RibbonTop * scale - top));
         }
 
-        // ------------------------------------------------------------------ lists
+        static float VersionTop(int wide) { return ExtraY + (wide - 1) * ExtraPitch + ExtraH + VersionGap; }
 
-        /// <summary>Section label + white list card (radius 26, edge 5 ListEdge); returns the card the rows go into.</summary>
-        static RectTransform Section(RectTransform content, string title)
+        static float PanelBottom(int wide) { return VersionTop(wide) + PanelPad; }
+
+        /// <summary>The backdrop covers the whole canvas (Root is the safe area), as on Home.</summary>
+        void FitBackdrop()
         {
-            var box = Ui.New(content, title);
-            Ui.Column(box, 0f, 0f, 0f, 10f);
-            SectionLabel(box, title);
-
-            // the Mask clips the pressed-row highlight to the rounded corners
-            var list = Ui.Img(box, "List", Theme.Rounded, Theme.Card, ListRadius);
-            var edge = list.gameObject.AddComponent<Shadow>();
-            edge.effectColor = Theme.ListEdge;
-            edge.effectDistance = new Vector2(0f, -Theme.D(ListEdgeD));
-            edge.useGraphicAlpha = false;
-            list.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            Ui.Column(list.rectTransform, 0f, 0f, 0f, 0f);
-            return list.rectTransform;
+            GameApp.I.CanvasRoot.GetWorldCorners(corners);
+            Vector2 bl = Root.InverseTransformPoint(corners[0]);
+            Vector2 tr = Root.InverseTransformPoint(corners[2]);
+            Vector2 min = Root.rect.min;
+            backdrop.anchorMin = backdrop.anchorMax = backdrop.pivot = Vector2.zero;
+            backdrop.anchoredPosition = bl - min;
+            backdrop.sizeDelta = tr - bl;
         }
 
-        /// <summary>Semi 17 uppercase label in SectionLabel grey, letter-spaced (one Text per letter, 1.5 apart).</summary>
-        static void SectionLabel(Transform parent, string text)
-        {
-            var box = Ui.New(parent, text + "Label");
-            Ui.Row(box, 1.5f, TextAnchor.MiddleLeft);
-            Ui.Size(box, 0f, 20f);
-            foreach (char ch in text.ToUpperInvariant())
-                Ui.Label(box, ch.ToString(), 17f, Theme.SectionLabel, Weight.Semi);
-        }
+        // ------------------------------------------------------------------ pieces
 
-        /// <summary>Row 76: icon square 46 (radius 14, white icon) and Semi label on the left, the switch on the right.</summary>
-        static SwitchView SwitchRow(RectTransform list, Icon icon, Color iconBg, string text, Func<bool> get, Action<bool> set)
+        /// <summary>White row: Phosphor icon, name and the ON / OFF switch.</summary>
+        SwitchToggle SwitchRow(int i, string icon, string text, Func<bool> get, Action<bool> set)
         {
-            var row = Ui.New(list, text + "Row");
-            Ui.Size(row, 0f, RowH);
-            RowStart(row, icon, iconBg, text, SwitchW + SwitchPad);
+            var row = ReskinKit.Box(card, text + "Row", Theme.PictureEdge, RowR).rectTransform;
+            ReskinKit.At(row, RowX, RowY + i * RowPitch, RowW, RowH);
+            var white = ReskinKit.Box(row, "Fill", Color.white, RowR - RowBorder);
+            ReskinKit.Inset(white.rectTransform, RowBorder, RowBorder, RowBorder, RowBorder);
 
-            var sw = Ui.Switch(row, get, set);
-            Ui.PlaceD((RectTransform)sw.transform, new Vector2(1f, 0.5f), new Vector2(-SwitchPad, 0f), new Vector2(SwitchW, SwitchH));
-            return sw;
-        }
+            var image = ReskinKit.Icon(row, icon, 32f);
+            ReskinKit.At(image.rectTransform, 17f, 19f, 38f, 38f); // 32 x the PNG's outline room
+            var label = Ui.Label(row, text, 22f, Theme.Navy, Weight.Bold, TextAnchor.MiddleLeft);
+            ReskinKit.At(label.rectTransform, 67f, 25f, 120f, 26f);
 
-        /// <summary>Row 76: icon square, Semi label, chevron on the right. Press = highlight + click.</summary>
-        static GameObject LinkRow(RectTransform list, Icon icon, Color iconBg, string text, Action onClick)
-        {
-            var row = Ui.Img(list, text + "Row", null, Color.clear);
-            Ui.Size(row, 0f, RowH);
-            var btn = row.gameObject.AddComponent<Button>();
-            btn.targetGraphic = row;
+            var hit = ReskinKit.Box(row, "Switch", Theme.Navy, SwitchH * 0.5f);
+            hit.raycastTarget = true;
+            ReskinKit.At(hit.rectTransform, RowW - RowBorder - 18f - SwitchW, 16f, SwitchW, SwitchH);
+
+            var sw = hit.gameObject.AddComponent<SwitchToggle>();
+            sw.get = get;
+            sw.on = SwitchSide(hit.rectTransform, true);
+            sw.off = SwitchSide(hit.rectTransform, false);
+
+            var btn = hit.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
             btn.transition = Selectable.Transition.None;
-            row.gameObject.AddComponent<RowHighlight>().pressed = Theme.ListPress;
+            hit.gameObject.AddComponent<PressScale>();
             btn.onClick.AddListener(() =>
             {
                 Sfx.Play(Sfx.Id.Click);
-                if (onClick != null) onClick();
+                set(!get());
+                sw.Refresh();
             });
-            RowStart(row.rectTransform, icon, iconBg, text, ChevronD);
-
-            var chevron = Icons.Make(row.transform, Icon.Chevron, Theme.Chevron, ChevronD);
-            Ui.PlaceD(chevron, new Vector2(1f, 0.5f), new Vector2(-RowPad + 4f, 0f), new Vector2(ChevronD, ChevronD)); // stroke sits left in its box
-            return row.gameObject;
+            sw.Refresh();
+            return sw;
         }
 
-        /// <summary>Icon square + label of a row; rightD = room kept free on the right for the switch / chevron.</summary>
-        static void RowStart(RectTransform row, Icon icon, Color iconBg, string text, float rightD)
+        /// <summary>One state of a switch inside its navy border: green "ON" with the knob right, red "OFF" with it left.</summary>
+        static GameObject SwitchSide(RectTransform track, bool on)
         {
-            var box = Ui.Img(row, "IconBox", Theme.Rounded, iconBg, IconBoxRadius);
-            box.raycastTarget = false;
-            Ui.PlaceD(box.rectTransform, new Vector2(0f, 0.5f), new Vector2(RowPad, 0f), new Vector2(IconBox, IconBox));
-            Icons.Make(box.transform, icon, Theme.OnColor, IconD); // centered in the square (white on the fixed icon colour)
+            var side = Ui.New(track, on ? "On" : "Off");
+            Ui.Fill(side);
+            float r = SwitchH * 0.5f - SwitchBorder;
+            var edge = ReskinKit.Box(side, "Edge", on ? Theme.GreenEdge : Theme.RedEdge, r);
+            ReskinKit.Inset(edge.rectTransform, SwitchBorder, SwitchBorder, SwitchBorder, SwitchBorder);
+            var fill = ReskinKit.Gradient(ReskinKit.Box(side, "Fill", Color.white, r),
+                                          on ? Theme.GreenTop : Theme.RedTop, on ? Theme.GreenBottom : Theme.RedBottom);
+            ReskinKit.Inset(fill.rectTransform, SwitchBorder, SwitchBorder, SwitchBorder, SwitchBorder + SwitchEdge);
 
-            float labelX = RowPad + IconBox + LabelGap;
-            var label = Ui.Label(row, text, LabelD, Theme.Ink, Weight.Semi, TextAnchor.MiddleLeft);
-            Ui.PlaceD(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(labelX, 0f),
-                      new Vector2(ListW - labelX - RowPad - rightD, RowH));
+            var text = ReskinKit.Title(side, on ? "ON" : "OFF", 16f, Theme.OnColor, 1.5f, 2f);
+            ReskinKit.At(text.rectTransform, on ? 13f : 39f, 12f, on ? 26f : 36f, 19f);
+
+            var knob = ReskinKit.Box(side, "Knob", Theme.Navy, KnobD * 0.5f);
+            ReskinKit.At(knob.rectTransform, on ? 51f : 7f, 7f, KnobD, KnobD);
+            var face = ReskinKit.Gradient(ReskinKit.Box(knob.rectTransform, "Face", Color.white, KnobD * 0.5f - 2f),
+                                          Theme.PanelTop, Theme.KnobBottom);
+            ReskinKit.Inset(face.rectTransform, 2f, 2f, 2f, 2f);
+            return side.gameObject;
         }
 
-        static GameObject Divider(RectTransform list)
+        /// <summary>The design's gold star and an outlined label, centred together.</summary>
+        static void StarLabel(RectTransform parent, string text)
         {
-            var line = Ui.Img(list, "Divider", null, Theme.ListDivider);
-            line.raycastTarget = false;
-            Ui.Size(line, 0f, DividerH);
-            return line.gameObject;
+            const float star = 24f, gap = 8f;
+            var label = ReskinKit.Title(parent, text, 22f, Theme.OnColor, 2f, 3.5f);
+            float w = label.preferredWidth / Theme.K;
+            float left = -(star + gap + w) * 0.5f;
+            var image = Ui.Img(parent, "Star", ReskinKit.Star(Theme.YellowTop, Theme.StarBottom), Color.white);
+            image.raycastTarget = false;
+            Ui.PlaceD(image.rectTransform, Ui.C, new Vector2(left + star * 0.5f, 0f), new Vector2(star, star));
+            Ui.PlaceD(label.rectTransform, Ui.C, new Vector2(left + star + gap + w * 0.5f, 0f), new Vector2(w, 30f));
         }
 
-        /// <summary>The Privacy options row (and its divider) only where UMP requires it.</summary>
+        /// <summary>A full-width button under SHARE / RATE (placed by RefreshPrivacyOptions).</summary>
+        RectTransform Wide(string name, string text, Color top, Color bottom, Color edge, Action onClick)
+        {
+            RectTransform inner;
+            var button = ReskinKit.Button3D(card, name, top, bottom, edge, 20f, 30f, 17f, onClick, out inner);
+            ReskinKit.Title(inner, text, 20f, Theme.OnColor, 2f, 3.5f).rectTransform.sizeDelta = Vector2.zero;
+            return button;
+        }
+
+        // ------------------------------------------------------------------ privacy
+
+        /// <summary>PRIVACY OPTIONS only where UMP requires it; the panel and the version line end under the last button.</summary>
         void RefreshPrivacyOptions()
         {
             bool on = ConsentService.PrivacyOptionsRequired;
-            privacyOptions.SetActive(on);
-            privacyDivider.SetActive(on);
+            privacy.gameObject.SetActive(on);
+            int wide = 0;
+            if (credits != null) ReskinKit.At(credits, RowX, ExtraY + wide++ * ExtraPitch, RowW, ExtraH);
+            if (on) ReskinKit.At(privacy, RowX, ExtraY + wide++ * ExtraPitch, RowW, ExtraH);
+            ReskinKit.At(version, PanelX, VersionTop(wide), PanelW, VersionH);
+            ReskinKit.At(panel, PanelX, PanelY, PanelW, PanelBottom(wide) - PanelY);
         }
 
         /// <summary>UMP's privacy options form; the new choice reaches Analytics and ads through ConsentService.Changed.</summary>
@@ -278,19 +270,19 @@ namespace ArrowPuzzle
                 if (Root.gameObject.activeInHierarchy) RefreshPrivacyOptions(); // still on Settings
             });
         }
-
     }
 
-    /// <summary>List row press feedback: its Image takes the pressed color while held, clear otherwise.</summary>
-    public class RowHighlight : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    /// <summary>The ON / OFF switch of a Settings row: shows the side that matches the saved value.</summary>
+    public class SwitchToggle : MonoBehaviour
     {
-        public Color pressed;
-        Image img;
+        public Func<bool> get;
+        public GameObject on, off;
 
-        void Awake() { img = GetComponent<Image>(); }
-        public void OnPointerDown(PointerEventData e) { img.color = pressed; }
-        public void OnPointerUp(PointerEventData e) { img.color = Color.clear; }
-        public void OnPointerExit(PointerEventData e) { img.color = Color.clear; }
-        void OnDisable() { if (img != null) img.color = Color.clear; }
+        public void Refresh()
+        {
+            bool v = get != null && get();
+            on.SetActive(v);
+            off.SetActive(!v);
+        }
     }
 }

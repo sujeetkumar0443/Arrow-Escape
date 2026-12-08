@@ -108,6 +108,8 @@ namespace ArrowPuzzle
         public static readonly Color CardStarDimTop = Hex("#B9C3E0"), CardStarDimBottom = Hex("#8794C0");
         // reskin Themes: a card of a theme not in use
         public static readonly Color ThemeCard = new Color(1f, 1f, 1f, 0.22f);
+        // reskin Settings: bottom of a switch knob (top = PanelTop), the version line
+        public static readonly Color KnobBottom = Hex("#DCE6FA"), FootText = Hex("#6A78B0");
         // default theme arrow colours of the reskin
         public static readonly Color[] GameArrows = { Hex("#FF3D68"), Hex("#2F7FF0"), Hex("#19A866"), Hex("#FF8A10"), Hex("#8E4BF0"), Hex("#1A2766") };
 
