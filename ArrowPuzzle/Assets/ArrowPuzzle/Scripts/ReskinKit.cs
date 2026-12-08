@@ -244,7 +244,8 @@ namespace ArrowPuzzle
         /// <summary>
         /// 3D button filling a new rect under parent (place the returned RectTransform): soft shadow, navy block 6 px
         /// below, face with navy border, gradient, darker inner bottom edge and shine. Put icons / labels in content:
-        /// it moves with the face when pressed. shineSideD / shineHD: the shine bar's side inset and height.
+        /// it moves with the face when pressed. shineSideD / shineHD: the largest side inset and height of the design's
+        /// shine bar; the highlight is kept clear of the face's rounded edge and clipped to it (Highlight).
         /// </summary>
         public static RectTransform Button3D(Transform parent, string name, Color top, Color bottom, Color edge, float radiusD,
                                              float shineSideD, float shineHD, Action onClick, out RectTransform content)
@@ -263,13 +264,7 @@ namespace ArrowPuzzle
             Inset(Box(press, "InnerEdge", edge, inner).rectTransform, ButtonBorder, ButtonBorder, ButtonBorder, ButtonBorder);
             var fill = Gradient(Box(press, "Fill", Color.white, inner), top, bottom);
             Inset(fill.rectTransform, ButtonBorder, ButtonBorder, ButtonBorder, ButtonBorder + ButtonInnerEdge);
-            var shine = Box(press, "Shine", Theme.Shine, shineHD * 0.5f);
-            var s = shine.rectTransform;
-            s.anchorMin = new Vector2(0f, 1f);
-            s.anchorMax = Vector2.one;
-            s.pivot = new Vector2(0.5f, 1f);
-            s.offsetMin = new Vector2(Theme.D(ButtonBorder + shineSideD), -Theme.D(ButtonBorder + 4f + shineHD));
-            s.offsetMax = new Vector2(-Theme.D(ButtonBorder + shineSideD), -Theme.D(ButtonBorder + 4f));
+            Highlight(fill, inner, shineSideD, shineHD);
 
             content = Ui.New(press, "Content");
             Ui.Fill(content);
@@ -284,6 +279,29 @@ namespace ArrowPuzzle
                 onClick();
             });
             return root;
+        }
+
+        /// <summary>
+        /// The glossy bar near the top of a button face of corner radius r. It keeps a margin from the face's edge, also
+        /// round the corners (round buttons get a short wide oval), and the face masks it, so it cannot reach outside.
+        /// </summary>
+        static void Highlight(Image face, float r, float sideD, float heightD)
+        {
+            face.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            float margin = Mathf.Clamp(r * 0.24f, 2.5f, 7f);
+            float h = Mathf.Min(heightD * 0.75f, r * 0.7f), end = h * 0.5f; // end = radius of the bar's round ends
+            float top = margin + r * 0.1f;
+            // the end circle's centre may be at most "reach" from the corner circle's centre
+            float reach = Mathf.Max(0f, r - margin - end), dy = Mathf.Clamp(r - top - end, 0f, reach);
+            float side = Mathf.Max(margin, r - end - Mathf.Sqrt(reach * reach - dy * dy));
+            side = Mathf.Max(side, sideD * 0.75f);
+
+            var s = Box(face.rectTransform, "Shine", Theme.Shine, end).rectTransform;
+            s.anchorMin = new Vector2(0f, 1f);
+            s.anchorMax = Vector2.one;
+            s.pivot = new Vector2(0.5f, 1f);
+            s.offsetMin = new Vector2(Theme.D(side), -Theme.D(top + h));
+            s.offsetMax = new Vector2(-Theme.D(side), -Theme.D(top));
         }
 
         /// <summary>Panel filling parent: soft shadow, navy block 8 px below, navy border, white -> blue gradient.</summary>
