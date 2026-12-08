@@ -83,6 +83,11 @@ namespace ArrowPuzzle
         // reskin 3D buttons: top gradient, bottom gradient, inner bottom edge (green is above)
         public static readonly Color BlueTop = Hex("#78CFFF"), BlueBottom = Hex("#2F84F0"), BlueEdge = Hex("#1D5CC0");
         public static readonly Color RedTop = Hex("#FF8E82"), RedBottom = Hex("#F0404D"), RedEdge = Hex("#B22232");
+        public static readonly Color OrangeTop = Hex("#FFD35A"), OrangeBottom = Hex("#FF961E"), OrangeEdge = Hex("#D26A00");
+        public static readonly Color PurpleTop = Hex("#CF97FF"), PurpleBottom = Hex("#8E4BF0"), PurpleEdge = Hex("#6430B8");
+        public static readonly Color YellowTop = Hex("#FFF07A"), YellowBottom = Hex("#FFC21A"), YellowEdge = Hex("#D28F00");
+        // reskin game board (default theme)
+        public static readonly Color BoardFill = Hex("#F7FAFF"), BoardRing = Hex("#DDE8FF"), BoardDot = Hex("#CBD7F2");
         // reskin panels, HUD pills, tab bar
         public static readonly Color PanelTop = Hex("#FFFFFF"), PanelBottom = Hex("#E3EEFF");
         public static readonly Color PictureEdge = Hex("#C9D8F5"), BodyText = Hex("#4A5A9A");
@@ -109,7 +114,7 @@ namespace ArrowPuzzle
         public static Color Panel = Hex("#26323F");       // dark buttons and pills (Settings, coin pill, SKIPS)
         public static Color PanelEdge = Hex("#12181F");
         public static Color PanelText = Hex("#FFFFFF");
-        public static Color[] Lines = { Hex("#E4572E"), Hex("#2EC4B6"), Hex("#FFB703"), Hex("#9B5DE5"), Hex("#3B82F6"), Hex("#3DBB5E") };
+        public static Color[] Lines = GameArrows;
         public static LineMode LineMode = LineMode.Random;
         public static bool Glow;
         // derived greys (exact old values for cream, mixed from Card / Ink for the others)

@@ -62,9 +62,12 @@ namespace ArrowPuzzle
             z.mask = view.gameObject.AddComponent<RectMask2D>();
             z.mask.enabled = false; // at 1x nothing is clipped (exiting arrows still fly over the buttons)
 
-            var btn = Ui.Btn(view, "1x", Theme.Card, Theme.Ink, 16f, ButtonSize * 0.5f, Theme.CardShadow, 3f,
-                             () => z.ResetZoom(true));
-            Ui.PlaceD((RectTransform)btn.transform, Ui.TR, new Vector2(-ButtonInset, -ButtonInset), new Vector2(ButtonSize, ButtonSize));
+            RectTransform label;
+            var btn = ReskinKit.Button3D(view, "Zoom1x", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, ButtonSize * 0.5f,
+                                         4f, 10f, () => z.ResetZoom(true), out label);
+            Ui.PlaceD(btn, Ui.TR, new Vector2(-ButtonInset, -ButtonInset), new Vector2(ButtonSize, ButtonSize));
+            btn.Find("SoftShadow").gameObject.SetActive(false);
+            Ui.Fill(ReskinKit.Title(label, "1x", 17f, Theme.OnColor, 1.6f, 3f).rectTransform);
             z.button = btn.gameObject.AddComponent<CanvasGroup>();
             z.SetButton(0f);
             return z;

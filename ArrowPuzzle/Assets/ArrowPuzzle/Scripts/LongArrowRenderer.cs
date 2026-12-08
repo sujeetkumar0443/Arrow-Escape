@@ -29,6 +29,7 @@ namespace ArrowPuzzle
         {
             get
             {
+                if (Theme.Current == null || Theme.Current.Id == Themes.Default) return Theme.BoardDot; // reskin
                 var c = Theme.InkSoft;
                 c.a = Theme.Current != null && Theme.Current.Dark ? DotAlphaDark : DotAlpha;
                 return c;
