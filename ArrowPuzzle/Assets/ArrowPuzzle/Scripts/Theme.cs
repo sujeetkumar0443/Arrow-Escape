@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ArrowPuzzle
 {
-    public enum Weight { Medium, Semi, Bold }
+    public enum Weight { Medium, Semi, Bold, Title } // Title = Lilita One (reskin titles and numbers)
 
     /// <summary>
     /// Look & feel, matched to the "Arrow Puzzle UI" design (390 px wide phone artboards).
@@ -71,6 +71,15 @@ namespace ArrowPuzzle
             Hex("#FF6B6B"), Hex("#2EC4B6"), Hex("#5C6BC0"), Hex("#F4A300"),
             Hex("#9B5DE5"), Hex("#52B788"), Hex("#F15BB5"), Hex("#00A6FB"),
         };
+
+        // reskin "game style" (ReskinDesign/RESKIN_SPEC.md): fixed colours, the same in every theme
+        public static readonly Color Navy = Hex("#1A2766");        // outline / dark edge
+        public static readonly Color SkyTop = Hex("#5CCBFF"), SkyMid = Hex("#3F8CF6"), SkyBottom = Hex("#5A5BE8");
+        public static readonly Color TitleGold = Hex("#FFD35A");
+        public static readonly Color SunRay = new Color(1f, 240f / 255f, 150f / 255f, 0.22f);
+        public static readonly Color BarTrack = new Color(16f / 255f, 30f / 255f, 100f / 255f, 0.6f);
+        public static readonly Color GreenTop = Hex("#9BEF55"), GreenBottom = Hex("#3DBA2B"), GreenEdge = Hex("#2A8F1E");
+        public static readonly Color[] SplashArrows = { Hex("#FFFFFF"), Hex("#FFE27A"), Hex("#FF8FB0"), Hex("#9BEF55") };
 
         // ------------------------------------------------------------------ theme tokens (Apply; the defaults are cream)
 
@@ -209,7 +218,7 @@ namespace ArrowPuzzle
         /// </summary>
         public static Sprite RoundedHD, CircleHD;
         public const int RoundedHDRadius = 96;
-        static Font fMedium, fSemi, fBold;
+        static Font fMedium, fSemi, fBold, fTitle;
         static bool inited;
 
         public static Color Hex(string h)
@@ -225,6 +234,7 @@ namespace ArrowPuzzle
             {
                 case Weight.Medium: return fMedium;
                 case Weight.Semi: return fSemi;
+                case Weight.Title: return fTitle;
                 default: return fBold;
             }
         }
@@ -250,6 +260,7 @@ namespace ArrowPuzzle
             fMedium = Load("Fredoka_500Medium", fallback);
             fSemi = Load("Fredoka_600SemiBold", fallback);
             fBold = Load("Fredoka_700Bold", fallback);
+            fTitle = Load("LilitaOne-Regular", fBold);
         }
 
         static Font Load(string name, Font fallback)

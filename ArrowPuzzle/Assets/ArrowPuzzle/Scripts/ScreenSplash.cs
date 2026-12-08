@@ -5,57 +5,83 @@ using UnityEngine.UI;
 namespace ArrowPuzzle
 {
     /// <summary>
-    /// Splash: cream background with dots and faint drifting arrows. A R R O W drop in one by one, a coral arrow
-    /// grows under the word and its head pops, PUZZLE slides up while its letter spacing closes. A loading bar fills
-    /// while the app boots. The splash ends when the intro has played once AND boot is done (consent settled,
-    /// Firebase ready or failed) AND the launch app open ad wait is over; then the content fades out and Home opens
-    /// (background and dots stay: Home has the same). All timing is unscaled, t = seconds since OnShow.
+    /// Splash (ReskinDesign/Splash.html): sky gradient with a faint arrow pattern, turning sun rays, the sun made of
+    /// arrows (SplashSun), the name popping in (ARROW / ESCAPE / TAP OUT) and a green loading bar that fills while the
+    /// app boots. The splash ends when the intro has played once AND boot is done (consent settled, Firebase ready or
+    /// failed) AND the launch app open ad wait is over; then it fades out over the theme background and Home opens.
+    /// The design is 390 x 844: centred, and scaled down on shorter screens. All timing is unscaled, t = seconds since
+    /// OnShow.
     /// </summary>
     public class ScreenSplash : AppScreen
     {
-        const float IntroEnd = Wordmark.End;  // 2.5 s: the intro has played once
+        const float IntroEnd = 2.5f;          // the intro has played once
         const float MinHold = 0.5f;           // end state on screen at least this long before the fade
         const float FadeTime = 0.4f;          // total about 3.4 s when boot is quick
         const float AdWait = 4f;              // max hold after the intro for the app open ad (and for boot)
         const float BarIn0 = 0.2f, BarIn1 = 0.6f;
+        const float RaySpeed = 6f;            // degrees per second
+        const float PopTime = 0.5f;
 
-        // loading block (design px from the screen bottom)
-        const float BarWD = 220f, BarHD = 16f, BarBorderD = 2f, BarBottomD = 136f, LoadingBottomD = 106f;
+        const float DesignW = 390f, DesignH = 844f;
+        // loading bar: 280 x 34 with a 3 px border, the fill 4 px inside it
+        const float BarWD = 280f, BarHD = 34f, BarBorderD = 3f, BarPadD = 4f, FillHD = 20f;
+        const float FillMaxD = BarWD - 2f * (BarBorderD + BarPadD);
 
         static bool appOpenTried;             // at most one app open ad from the splash per launch
+        static Sprite trackSprite, fillSprite;
 
         public override bool UseSafeArea { get { return false; } }
 
-        Wordmark mark;
-        CanvasGroup content, barGroup;
-        RectTransform barFill;
+        class Pop
+        {
+            public Text text;
+            public float start;
+        }
+
+        readonly Pop[] logo = new Pop[3];
+        CanvasGroup screen, barGroup;
+        RectTransform stage, rays, barFill;
+        SplashSun sun;
         float barShown;
         Coroutine anim;
 
         protected override void Build()
         {
-            // background: cream + dot grid over the whole canvas (stays during the fade-out)
-            var bg = Ui.Img(Root, "Bg", null, Theme.Bg);
+            screen = Root.gameObject.AddComponent<CanvasGroup>();
+            screen.blocksRaycasts = false;
+
+            var bg = Ui.Img(Root, "Sky", ReskinKit.Sky, Color.white);
             bg.raycastTarget = false;
             Ui.Fill(bg.rectTransform);
+            ReskinKit.ArrowPattern(Root);
 
-            var dots = Ui.Img(Root, "Dots", Theme.DotTile, Theme.CardShadow);
-            dots.type = Image.Type.Tiled;
-            dots.pixelsPerUnitMultiplier = 64f / (34f * Theme.K);
-            dots.raycastTarget = false;
-            Ui.Fill(dots.rectTransform);
+            stage = Ui.New(Root, "Stage");
+            Ui.PlaceD(stage, Ui.C, Vector2.zero, new Vector2(DesignW, DesignH));
 
-            var holder = Ui.New(Root, "Content");
-            Ui.Fill(holder);
-            content = holder.gameObject.AddComponent<CanvasGroup>();
-            content.blocksRaycasts = false;
+            var burst = Ui.Img(stage, "Rays", ReskinKit.Rays, Color.white);
+            burst.raycastTarget = false;
+            rays = burst.rectTransform;
+            Ui.PlaceD(rays, Ui.TL, Ui.C, new Vector2(195f, -330f), new Vector2(800f, 800f));
 
-            DriftingArrows.Add(holder, 7);
+            var picture = Ui.New(stage, "Sun");
+            Ui.PlaceD(picture, Ui.TL, new Vector2(55f, -150f), new Vector2(SplashSun.WidthD, SplashSun.HeightD));
+            picture.gameObject.AddComponent<CanvasGroup>().alpha = 0.95f;
+            sun = SplashSun.Build(picture);
 
-            mark = Wordmark.Build(holder);
-            Ui.PlaceD(mark.Root, Ui.C, new Vector2(0f, 40f), new Vector2(Wordmark.WidthD, Wordmark.HeightD));
+            // the app name; each line sits where its CSS line box (1.1 x size) does
+            logo[0] = Line("ARROW", 86f, Theme.OnColor, 470f, 5f, 6.5f, 0.3f);
+            logo[1] = Line("ESCAPE", 70f, Theme.TitleGold, 560f, 5f, 6.5f, 0.5f);
+            logo[2] = Line("TAP OUT", 38f, Theme.OnColor, 644f, 3.5f, 5f, 0.75f);
 
-            BuildLoading(holder);
+            BuildLoading(stage);
+        }
+
+        Pop Line(string text, float sizeD, Color color, float topD, float outlineD, float dropD, float start)
+        {
+            var t = ReskinKit.Title(stage, text, sizeD, color, outlineD, dropD);
+            float h = sizeD * 1.1f;
+            Ui.PlaceD(t.rectTransform, Ui.TL, Ui.C, new Vector2(DesignW * 0.5f, -(topD + h * 0.5f)), new Vector2(DesignW, h));
+            return new Pop { text = t, start = start };
         }
 
         void BuildLoading(RectTransform parent)
@@ -64,37 +90,94 @@ namespace ArrowPuzzle
             Ui.Fill(holder);
             barGroup = holder.gameObject.AddComponent<CanvasGroup>();
 
-            // 220 x 16: beige border, white inside, coral fill
-            var border = Ui.Img(holder, "BarBorder", Theme.Rounded, Theme.CardShadow, BarHD * 0.5f);
-            border.raycastTarget = false;
-            Ui.PlaceD(border.rectTransform, Ui.BC, new Vector2(0f, BarBottomD), new Vector2(BarWD, BarHD));
-
-            float innerH = BarHD - 2f * BarBorderD;
-            var track = Ui.Img(border.transform, "BarTrack", Theme.Rounded, Theme.Card, innerH * 0.5f);
+            var track = Ui.Img(holder, "BarTrack", TrackSprite, Color.white);
             track.raycastTarget = false;
-            Ui.PlaceD(track.rectTransform, Ui.C, Vector2.zero, new Vector2(BarWD - 2f * BarBorderD, innerH));
+            Ui.PlaceD(track.rectTransform, Ui.TL, new Vector2(55f, -724f), new Vector2(BarWD, BarHD));
 
-            var fill = Ui.Img(track.transform, "BarFill", Theme.Rounded, Theme.Accent, innerH * 0.5f);
+            var fill = Ui.Img(track.transform, "BarFill", FillSprite, Color.white);
             fill.raycastTarget = false;
+            fill.pixelsPerUnitMultiplier = 3f / Theme.K; // the sprite has 3 px per design px
             barFill = fill.rectTransform;
-            barFill.anchorMin = new Vector2(0f, 0f);
-            barFill.anchorMax = new Vector2(0f, 1f);
-            barFill.pivot = new Vector2(0f, 0.5f);
-            barFill.anchoredPosition = Vector2.zero;
-            barFill.sizeDelta = Vector2.zero;
+            Ui.PlaceD(barFill, Ui.TL, new Vector2(BarBorderD + BarPadD, -(BarBorderD + BarPadD)), new Vector2(0f, FillHD));
 
-            var label = Ui.Label(holder, "LOADING", 13f, Theme.InkSoft, Weight.Semi);
-            Ui.PlaceD(label.rectTransform, Ui.BC, new Vector2(0f, LoadingBottomD), new Vector2(BarWD, 18f));
+            var label = ReskinKit.Title(holder, "Loading...", 20f, Theme.OnColor, 2f, 3.5f);
+            Ui.PlaceD(label.rectTransform, Ui.TL, new Vector2(0f, -770f), new Vector2(DesignW, 22f));
+        }
+
+        /// <summary>Distance from p to the edge of a rounded rect of size w x h and corner radius r (negative inside).</summary>
+        static float RoundRect(float x, float y, float w, float h, float r)
+        {
+            float qx = Mathf.Abs(x - w * 0.5f) - (w * 0.5f - r), qy = Mathf.Abs(y - h * 0.5f) - (h * 0.5f - r);
+            float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        static Sprite TrackSprite
+        {
+            get
+            {
+                if (trackSprite == null)
+                    trackSprite = ReskinKit.Bake((int)BarWD * 3, (int)BarHD * 3, (px, py) =>
+                    {
+                        float d = RoundRect(px / 3f, py / 3f, BarWD, BarHD, BarHD * 0.5f);
+                        var c = Color.Lerp(Theme.Navy, Theme.BarTrack, Mathf.Clamp01(0.5f - (d + BarBorderD) * 3f));
+                        c.a *= Mathf.Clamp01(0.5f - d * 3f);
+                        return c;
+                    });
+                return trackSprite;
+            }
+        }
+
+        /// <summary>20 px high green capsule, darker along the bottom 4 px; 9-sliced so it can be any width.</summary>
+        static Sprite FillSprite
+        {
+            get
+            {
+                if (fillSprite == null)
+                    fillSprite = ReskinKit.Bake(60, 60, (px, py) =>
+                    {
+                        float x = px / 3f, y = py / 3f;
+                        var c = Color.Lerp(Theme.GreenTop, Theme.GreenBottom, y / FillHD);
+                        float edge = RoundRect(x, y + 4f, FillHD, FillHD, FillHD * 0.5f);
+                        c = Color.Lerp(c, Theme.GreenEdge, Mathf.Clamp01(edge * 3f + 0.5f));
+                        c.a = Mathf.Clamp01(0.5f - RoundRect(x, y, FillHD, FillHD, FillHD * 0.5f) * 3f);
+                        return c;
+                    }, new Vector4(29f, 0f, 29f, 0f));
+                return fillSprite;
+            }
+        }
+
+        /// <summary>Pose of the background and the name at t seconds.</summary>
+        void Animate(float t, float dt)
+        {
+            float h = Root.rect.height;
+            stage.localScale = Vector3.one * (h > 0f ? Mathf.Min(1f, h / Theme.D(DesignH)) : 1f);
+            rays.localEulerAngles = new Vector3(0f, 0f, -RaySpeed * t);
+            sun.Apply(t, dt);
+
+            // each line pops: 0.3 -> 1.15 -> 1
+            foreach (var p in logo)
+            {
+                float k = Mathf.Clamp01((t - p.start) / PopTime);
+                p.text.enabled = k > 0f;
+                float scale = k < 0.6f ? Mathf.Lerp(0.3f, 1.15f, 1f - (1f - k / 0.6f) * (1f - k / 0.6f))
+                                       : Mathf.Lerp(1.15f, 1f, Mathf.SmoothStep(0f, 1f, (k - 0.6f) / 0.4f));
+                p.text.rectTransform.localScale = Vector3.one * scale;
+                var c = p.text.color;
+                c.a = Mathf.Clamp01(k / 0.2f);
+                p.text.color = c;
+            }
         }
 
         // ------------------------------------------------------------------ timeline
 
         public override void OnShow()
         {
-            content.alpha = 1f;
+            screen.alpha = 1f;
             barGroup.alpha = 0f;
             SetBar(0f);
-            mark.Apply(0f);
+            sun.Reset();
+            Animate(0f, 0f);
             Ads.SetSplashOnScreen(true);
 
             if (!appOpenTried)
@@ -127,10 +210,10 @@ namespace ArrowPuzzle
                 float dt = Time.unscaledDeltaTime;
                 t += dt;
 
-                if (!slide && t >= Wordmark.ShaftStart) { slide = true; Sfx.Play(Sfx.Id.Slide); }
-                if (!click && t >= Wordmark.HeadStart) { click = true; Sfx.Play(Sfx.Id.Click); }
+                if (!slide && t >= SplashSun.EscapeFrom) { slide = true; Sfx.Play(Sfx.Id.Slide); }
+                if (!click && t >= logo[2].start) { click = true; Sfx.Play(Sfx.Id.Click); }
 
-                mark.Apply(t);
+                Animate(t, dt);
                 barGroup.alpha = Mathf.Clamp01((t - BarIn0) / (BarIn1 - BarIn0));
 
                 bool introDone = t >= IntroEnd;
@@ -180,11 +263,12 @@ namespace ArrowPuzzle
                 yield return null;
             }
 
-            // fade the content out; background and dots stay (Home draws the same)
+            // fade the whole splash out over the theme background, which Home uses too
             for (float f = 0f; f < FadeTime; )
             {
                 f += Time.unscaledDeltaTime;
-                content.alpha = 1f - Mathf.SmoothStep(0f, 1f, f / FadeTime);
+                screen.alpha = 1f - Mathf.SmoothStep(0f, 1f, f / FadeTime);
+                Animate(t += Time.unscaledDeltaTime, Time.unscaledDeltaTime);
                 yield return null;
             }
             anim = null;
@@ -211,9 +295,8 @@ namespace ArrowPuzzle
         void SetBar(float p)
         {
             barShown = p;
-            float innerW = Theme.D(BarWD - 2f * BarBorderD);
-            float minW = Theme.D(BarHD - 2f * BarBorderD); // a round nub at least as wide as it is high
-            barFill.sizeDelta = new Vector2(p <= 0.001f ? 0f : Mathf.Max(minW, innerW * p), 0f);
+            barFill.sizeDelta = new Vector2(p <= 0.001f ? 0f : Theme.D(Mathf.Max(FillHD, FillMaxD * p)), Theme.D(FillHD));
+            barFill.gameObject.SetActive(p > 0.001f);
         }
     }
 }
