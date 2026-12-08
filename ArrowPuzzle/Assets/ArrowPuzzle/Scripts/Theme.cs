@@ -102,6 +102,10 @@ namespace ArrowPuzzle
         public static readonly Color PillFill = new Color(16f / 255f, 30f / 255f, 100f / 255f, 0.8f);
         public static readonly Color StarBottom = Hex("#FFB300"), StarDimTop = Hex("#8D9AD0"), StarDimBottom = Hex("#5566A8");
         public static readonly Color[] Confetti = { Hex("#FF3D68"), Hex("#FFC21A"), Hex("#9BEF55"), Hex("#78CFFF"), Hex("#CF97FF"), Hex("#FFFFFF") };
+        // reskin Shapes: locked thumbnail arrows, "Locked", a star not earned on a card
+        public static readonly Color LockedArrow = Hex("#B6C1DE"), LockedText = Hex("#D6DEF5");
+        public static readonly Color LockedCard = new Color(16f / 255f, 30f / 255f, 100f / 255f, 0.45f);
+        public static readonly Color CardStarDimTop = Hex("#B9C3E0"), CardStarDimBottom = Hex("#8794C0");
         // default theme arrow colours of the reskin
         public static readonly Color[] GameArrows = { Hex("#FF3D68"), Hex("#2F7FF0"), Hex("#19A866"), Hex("#FF8A10"), Hex("#8E4BF0"), Hex("#1A2766") };
 

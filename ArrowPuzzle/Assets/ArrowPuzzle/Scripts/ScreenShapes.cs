@@ -1,196 +1,214 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace ArrowPuzzle
 {
     /// <summary>
-    /// SHAPES gallery: header (back, title, live coin pill), subtitle, a scrolling 3-column grid of all 100 base shapes
-    /// in level order and a dark NEXT SHAPE panel under it. Cards: COMPLETE (green check, its first level done) / Next
-    /// (the next shape level coming: teal ring, "Level N") / locked (dark silhouette, lock badge, grey "Level N").
-    /// Thumbnails come from thumbs.txt, are created as cards scroll into view and freed on hide. Tap: unlocked = play
-    /// its first level (Campaign.FirstLevel, a replay once done); locked = toast.
-    /// Open with ScreenShapes.Open(); back returns to the screen that opened it.
+    /// SHAPES gallery, reskin "game style" (ReskinDesign/Shapes.html): back, the purple SHAPES ribbon, "N of 100 freed",
+    /// the coin pill, a scrolling 3-column grid of all 100 base shapes in level order and the tab bar above the banner.
+    /// Cards: done / reached (white, stars of its first level) / current (the first shape not done: gold, PLAY) / locked
+    /// (see-through navy, grey arrows, lock). The 100 slots are empty until they scroll near the view; a card is then
+    /// built once per visit, and all are freed on hide. Tap: unlocked = play its first level (Campaign.FirstLevel, a
+    /// replay once done); locked = toast. Open with ScreenShapes.Open(); back returns to the screen that opened it.
     /// </summary>
     public class ScreenShapes : AppScreen
     {
-        const float CardW = 110f, CardH = 160f, Gap = 10f, CardR = 18f, EdgeD = 4f, Pad = 8f;
-        const float PreviewD = 90f, RingW = 3f, BarH = 6f;
-        const float PanelH = 92f, PanelGap = 10f, PanelR = 20f;
-        static readonly Color Teal = Theme.Hex("#2EC4B6");
+        // all numbers are the design's px on a 390 x 844 screen
+        const int Columns = 3;
+        const float CardW = 110f, CardH = 178f, CardR = 22f, Lip = 5f;
+        const float PitchX = 120f, PitchY = 192f, GridX = 18f;
+        const float ViewTop = 150f, PadTop = 6f, PadBottom = 24f; // first card at y 156; room over the raised tab
+        const float PicW = 92f, PicH = 100f, PicTop = 13f;
+        const float CoinTextMax = 48f, NameMax = 100f, ToastGap = 4f;
+
+        static readonly Vector3[] corners = new Vector3[4];
 
         class Card
         {
-            public int shape;
-            public RectTransform slot, holder;
-            public GameObject preview;
-            public bool locked;
+            public RectTransform slot;
+            public bool built;
         }
 
-        ScreenKit.CoinPill coins;
-        ScreenKit.Toast toast;
+        RectTransform backdrop, underTabs, tabs, view, content;
         ScrollRect scroll;
-        RectTransform view, content, panel;
-        Text panelTitle, panelLevel, panelHint;
-        RectTransform panelFill;
+        Text coins, freed;
+        ScreenKit.Toast toast;
         readonly List<Card> cards = new List<Card>();
+        int current = -1; // the first shape whose first level is not completed
 
         public static void Open() { GameApp.I.Show("ScreenShapes"); }
 
+        // ------------------------------------------------------------------ build
+
         protected override void Build()
         {
-            ScreenKit.Background(Root);
+            backdrop = Ui.New(Root, "Backdrop");
+            var sky = Ui.Img(backdrop, "Sky", ReskinKit.Sky, Color.white);
+            sky.raycastTarget = false;
+            Ui.Fill(sky.rectTransform);
+            ReskinKit.ArrowPattern(backdrop);
+
+            underTabs = ReskinKit.Box(Root, "UnderTabs", Theme.TabBottom, 0.5f).rectTransform; // behind the banner
             BannerPlaceholder.Create(Root);
-            coins = ScreenKit.Header(Root, "SHAPES", "New shapes unlock as you play", () => ScreenKit.GoBack("ScreenShapes"));
+
             scroll = ScreenKit.Scroll(Root, out view, out content);
-            ScreenKit.Grid(content, 3, new Vector2(CardW, CardH), Gap, 6f, 12f);
-            scroll.onValueChanged.AddListener(_ => EnsurePreviews());
-            BuildPanel();
-            coins.Rt.SetAsLastSibling();
+            // the slots are placed here (BuildSlots), so the content's height is set by hand
+            Object.DestroyImmediate(content.GetComponent<ContentSizeFitter>());
+            scroll.onValueChanged.AddListener(_ => EnsureCards());
+
+            BuildHeader();
+            tabs = ReskinKit.TabBar(Root, 0, OnTab);
             toast = new ScreenKit.Toast(Root);
         }
 
-        /// <summary>Cards are (re)built on every show, so progress and locks are always current.</summary>
-        void BuildCards()
+        void BuildHeader()
         {
-            foreach (var c in cards) if (c.slot != null) Object.Destroy(c.slot.gameObject);
-            cards.Clear();
-            // the next shape coming = the first one whose round-0 level is not completed yet
-            int next = -1;
-            for (int i = 0; i < Campaign.ShapeCount && next < 0; i++) if (!Campaign.ShapeDone(i)) next = i;
-            for (int i = 0; i < Campaign.ShapeCount; i++) cards.Add(BuildCard(i, next));
+            RectTransform inner;
+            var back = ReskinKit.Button3D(Root, "Back", Theme.OrangeTop, Theme.OrangeBottom, Theme.OrangeEdge, 27f, 5f, 16f,
+                                          () => OnBack(), out inner);
+            ReskinKit.At(back, 16f, 20f, 54f, 54f);
+            ReskinKit.Icon(inner, "caret_left", 28f);
+
+            var ribbon = ReskinKit.Ribbon(Root, 180f, Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge, "SHAPES", 28f);
+            ribbon.anchoredPosition = new Vector2(0f, -Theme.D(47f));
+
+            freed = ReskinKit.Title(Root, "", 20f, Theme.OnColor, 2f, 3.5f);
+            freed.alignment = TextAnchor.MiddleLeft;
+            ReskinKit.At(freed.rectTransform, 22f, 110f, 240f, 28f);
+
+            var pill = ReskinKit.Box(Root, "Coins", Theme.HudFill, 20f);
+            ReskinKit.At(pill.rectTransform, 282f, 104f, 90f, 40f);
+            var edge = ReskinKit.Outline(pill.rectTransform, Theme.HudEdge, 20f, 2f);
+            Ui.Fill(edge.rectTransform);
+            var coin = ReskinKit.Icon(Root, "coin", 32f);
+            ReskinKit.At(coin.rectTransform, 280f, 105f, 38f, 38f);
+            coins = ReskinKit.Title(Root, "0", 20f, Theme.OnColor, 2f, 3.5f);
+            coins.horizontalOverflow = HorizontalWrapMode.Overflow;
+            ReskinKit.At(coins.rectTransform, 312f, 110f, 50f, 28f);
         }
 
-        Card BuildCard(int i, int next)
+        // ------------------------------------------------------------------ cards
+
+        /// <summary>Empty slots on every show, so progress and locks are always current.</summary>
+        void BuildSlots()
         {
-            var c = new Card { shape = i };
-            c.slot = Ui.New(content, "Shape_" + Campaign.Shapes[i]);
-            bool unlocked = Campaign.IsShapeUnlocked(i);
-            bool complete = Campaign.ShapeDone(i);
-            bool isNext = i == next && !complete;
-            c.locked = !unlocked;
-
-            if (isNext) ScreenKit.Ring(c.slot, Teal, CardR, RingW);
-            var card = ScreenKit.Card(c.slot, CardR, EdgeD);
-            var crt = card.rectTransform;
-            int shape = i;
-            ScreenKit.Tap(card, () => OnTap(shape));
-
-            c.holder = Ui.New(crt, "Holder");
-            Ui.PlaceD(c.holder, Ui.TC, new Vector2(0.5f, 1f), new Vector2(0f, -Pad), new Vector2(PreviewD, PreviewD));
-
-            if (c.locked)
+            ClearCards();
+            current = -1;
+            int done = 0;
+            for (int i = 0; i < Campaign.ShapeCount; i++)
             {
-                var badge = Ui.Img(crt, "Lock", Theme.CircleHD, Theme.Panel);
-                badge.raycastTarget = false;
-                Ui.PlaceD(badge.rectTransform, Ui.TC, new Vector2(0.5f, 0.5f), new Vector2(0f, -(Pad + PreviewD * 0.5f)), new Vector2(36f, 36f));
-                var li = Icons.Make(badge.rectTransform, Icon.Lock, Theme.PanelText, 18f);
-                Ui.PlaceD(li, Ui.C, Vector2.zero, new Vector2(18f, 18f));
+                if (Campaign.ShapeDone(i)) done++;
+                else if (current < 0) current = i;
+                var slot = Ui.New(content, "Shape_" + Campaign.Shapes[i]);
+                ReskinKit.At(slot, GridX + (i % Columns) * PitchX, PadTop + (i / Columns) * PitchY, CardW, CardH);
+                cards.Add(new Card { slot = slot });
             }
-
-            var name = Ui.Label(crt, Campaign.Title(Campaign.Shapes[i]), 16f, c.locked ? Theme.InkSoft : Theme.Ink, Weight.Bold);
-            float nameY = Pad + PreviewD + 4f;
-            Ui.PlaceD(name.rectTransform, Ui.TC, new Vector2(0.5f, 1f), new Vector2(0f, -nameY), new Vector2(CardW - 8f, 22f));
-
-            float stateY = nameY + 24f;
-            if (complete)
-            {
-                var row = Ui.New(crt, "Complete");
-                Ui.PlaceD(row, Ui.TC, new Vector2(0.5f, 1f), new Vector2(0f, -stateY), new Vector2(CardW - 8f, 20f));
-                Ui.Row(row, 4f);
-                var ic = Icons.Make(row, Icon.Check, Theme.Success, 16f, 3f);
-                var le = ic.gameObject.AddComponent<LayoutElement>();
-                le.preferredWidth = le.preferredHeight = Theme.D(16f);
-                Ui.Label(row, "COMPLETE", 13f, Theme.Success, Weight.Bold);
-            }
-            else
-            {
-                // Next: teal ring, "Level N" in Ink; locked: grey; reached but not done (a skip): InkSoft
-                Color col = isNext ? Theme.Ink : c.locked ? Theme.LockedLevelIcon : Theme.InkSoft;
-                var l = Ui.Label(crt, "Level " + Campaign.FirstLevel(i), 14f, col, isNext ? Weight.Bold : Weight.Semi);
-                Ui.PlaceD(l.rectTransform, Ui.TC, new Vector2(0.5f, 1f), new Vector2(0f, -stateY), new Vector2(CardW - 8f, 20f));
-            }
-            return c;
+            int rows = (Campaign.ShapeCount + Columns - 1) / Columns;
+            content.sizeDelta = new Vector2(0f, Theme.D(PadTop + rows * PitchY - (PitchY - CardH) + PadBottom));
+            freed.text = done + " of " + Campaign.ShapeCount + " freed";
         }
 
-        /// <summary>Dark panel under the grid: NEXT SHAPE, level progress towards it, levels left.</summary>
-        void BuildPanel()
+        void ClearCards()
         {
-            var img = ScreenKit.Rounded(Root, "NextShape", Theme.Panel, PanelR);
-            img.raycastTarget = false;
-            panel = img.rectTransform;
-            var edge = img.gameObject.AddComponent<Shadow>();
-            edge.effectColor = Theme.PanelEdge;
-            edge.effectDistance = new Vector2(0f, -Theme.D(4f));
-            edge.useGraphicAlpha = false;
-
-            panelTitle = Ui.Label(panel, "", 17f, Theme.PanelText, Weight.Bold, TextAnchor.MiddleLeft);
-            Ui.PlaceD(panelTitle.rectTransform, Ui.TL, new Vector2(0f, 0.5f), new Vector2(16f, -24f), new Vector2(200f, 24f));
-            panelLevel = Ui.Label(panel, "", 15f, Theme.PanelText, Weight.Semi, TextAnchor.MiddleRight);
-            Ui.PlaceD(panelLevel.rectTransform, Ui.TR, new Vector2(1f, 0.5f), new Vector2(-16f, -24f), new Vector2(140f, 24f));
-
-            var track = ScreenKit.Rounded(panel, "Track", Theme.PanelEdge, 4f);
-            track.raycastTarget = false;
-            Ui.PlaceD(track.rectTransform, Ui.TL, new Vector2(0f, 0.5f), new Vector2(16f, -48f), new Vector2(390f - ScreenKit.Side * 2f - 32f, 8f));
-            var fill = ScreenKit.Rounded(track.rectTransform, "Fill", Teal, 4f);
-            fill.raycastTarget = false;
-            panelFill = fill.rectTransform;
-
-            var hint = Ui.Label(panel, "", 14f, Theme.PanelText, Weight.Medium, TextAnchor.MiddleLeft);
-            hint.color = new Color(Theme.PanelText.r, Theme.PanelText.g, Theme.PanelText.b, 0.75f);
-            panelHint = hint;
-            Ui.PlaceD(hint.rectTransform, Ui.TL, new Vector2(0f, 0.5f), new Vector2(16f, -70f), new Vector2(300f, 22f));
-        }
-
-        void RefreshPanel()
-        {
-            int unlocked = Save.UnlockedGlobal;
-            int next = Campaign.NextShape(unlocked); // the next shape not yet reached
-            float trackW = 390f - ScreenKit.Side * 2f - 32f;
-            float k;
-            if (next >= Campaign.ShapeCount)
-            {
-                panelTitle.text = "ALL " + Campaign.ShapeCount + " SHAPES UNLOCKED";
-                panelLevel.text = "Level " + unlocked;
-                panelHint.text = "New levels remix them with new twists";
-                k = 1f;
-            }
-            else
-            {
-                // bar: from the previous shape level (or level 0) to this shape's level
-                int first = Campaign.FirstLevel(next), from = next > 0 ? Campaign.FirstLevel(next - 1) : 0;
-                int left = Mathf.Max(0, first - unlocked);
-                panelTitle.text = "NEXT SHAPE: " + Campaign.Title(Campaign.Shapes[next]).ToUpperInvariant();
-                panelLevel.text = "Level " + unlocked + " / " + first;
-                panelHint.text = left + (left == 1 ? " more level" : " more levels");
-                k = (unlocked - from) / (float)(first - from);
-            }
-            panelFill.anchorMin = panelFill.anchorMax = panelFill.pivot = new Vector2(0f, 0.5f);
-            panelFill.anchoredPosition = Vector2.zero;
-            panelFill.sizeDelta = new Vector2(Theme.D(Mathf.Max(8f, trackW * Mathf.Clamp01(k))), Theme.D(8f));
-        }
-
-        // ------------------------------------------------------------------ thumbnails (lazy)
-
-        /// <summary>Creates the previews of the cards that are in (or near) the view; each one once per visit.</summary>
-        void EnsurePreviews()
-        {
-            if (scroll == null || scroll.viewport == null) return;
-            var theme = Theme.Current ?? Themes.Get(Themes.Default);
             foreach (var c in cards)
+                if (c.slot != null)
+                {
+                    c.slot.gameObject.SetActive(false);
+                    Object.Destroy(c.slot.gameObject); // frees the thumbnail meshes
+                }
+            cards.Clear();
+        }
+
+        /// <summary>Builds the cards in the view and one row either side; each one once per visit.</summary>
+        void EnsureCards()
+        {
+            if (cards.Count == 0) return;
+            float top = content.anchoredPosition.y / Theme.K - PadTop;
+            float height = scroll.viewport.rect.height / Theme.K;
+            int first = Mathf.Max(0, Mathf.FloorToInt(top / PitchY) - 1) * Columns;
+            int end = Mathf.Min(cards.Count, (Mathf.CeilToInt((top + height) / PitchY) + 1) * Columns);
+            for (int i = first; i < end; i++)
+                if (!cards[i].built) BuildCard(i);
+        }
+
+        void BuildCard(int i)
+        {
+            cards[i].built = true;
+            var theme = Theme.Current ?? Themes.Get(Themes.Default);
+            bool locked = !Campaign.IsShapeUnlocked(i);
+            bool isCurrent = !locked && i == current;
+
+            Sprite sprite = locked ? Face(Theme.LockedCard, Theme.LockedCard)
+                          : isCurrent ? Face(Theme.YellowTop, Theme.YellowBottom)
+                          : Face(theme.Card, theme.Card); // dark themes keep their light arrows readable
+            var face = Ui.Img(cards[i].slot, "Card", sprite, Color.white);
+            var rt = face.rectTransform;
+            ReskinKit.At(rt, 0f, 0f, CardW, CardH + Lip);
+            int shape = i;
+            ScreenKit.Tap(face, () => OnTap(shape));
+
+            if (isCurrent && theme.Dark)
             {
-                if (c.preview != null || c.holder == null) continue;
-                if (!ScreenKit.InView(c.slot, scroll.viewport, CardH)) continue;
-                var lv = Campaign.Thumb(c.shape);
-                c.preview = LevelPreview.Create(c.holder, lv, theme, new Vector2(PreviewD, PreviewD), c.locked, c.locked).gameObject;
-                c.preview.transform.SetAsFirstSibling();
+                var box = ReskinKit.Box(rt, "Picture", theme.Card, 16f);
+                ReskinKit.At(box.rectTransform, 7f, 8f, CardW - 14f, PicH + 10f);
+            }
+
+            var holder = Ui.New(rt, "Thumb");
+            ReskinKit.At(holder, (CardW - PicW) * 0.5f, PicTop, PicW, PicH);
+            // the arrows only (no board tiles); locked = one grey
+            var look = new ThemeData
+            {
+                Id = theme.Id, Card = theme.Card, Ink = theme.Ink, Tile = Color.clear,
+                Lines = locked ? new[] { Theme.LockedArrow } : theme.Id == Themes.Default ? Theme.GameArrows : theme.Lines,
+                LineMode = locked ? LineMode.Random : theme.LineMode, Glow = !locked && theme.Glow,
+            };
+            LevelPreview.Create(holder, Campaign.Thumb(i), look, new Vector2(PicW, PicH), false);
+
+            var name = ReskinKit.Title(rt, Campaign.FirstLevel(i) + " · " + Campaign.Title(Campaign.Shapes[i]),
+                                       17f, Theme.OnColor, 1.8f, 3.3f);
+            name.horizontalOverflow = HorizontalWrapMode.Overflow;
+            ReskinKit.At(name.rectTransform, 0f, 122f, CardW, 24f);
+            Fit(name, NameMax);
+
+            if (locked)
+            {
+                var icon = ReskinKit.Icon(rt, "lock", 34f);
+                ReskinKit.At(icon.rectTransform, 35f, 43f, 40f, 40f);
+                var l = ReskinKit.Title(rt, "Locked", 15f, Theme.LockedText, 1.6f, 3f);
+                ReskinKit.At(l.rectTransform, 0f, 146f, CardW, 22f);
+            }
+            else if (isCurrent)
+            {
+                var pill = ReskinKit.Box(rt, "Play", Theme.Navy, 15f);
+                ReskinKit.At(pill.rectTransform, 14f, 145f, 82f, 30f);
+                var green = ReskinKit.Gradient(ReskinKit.Box(pill.rectTransform, "Fill", Color.white, 12f), Theme.GreenTop, Theme.GreenBottom);
+                ReskinKit.Inset(green.rectTransform, 3f, 3f, 3f, 3f);
+                var play = ReskinKit.Title(pill.rectTransform, "PLAY", 18f, Theme.OnColor, 2f, 3.5f);
+                Ui.Fill(play.rectTransform);
+            }
+            else
+            {
+                // the best result on its first level (none yet: reached by a skip)
+                int stars = Save.Stars(Campaign.FirstLevel(i));
+                for (int s = 0; s < 3; s++)
+                {
+                    var sp = s < stars ? ReskinKit.Star(Theme.YellowTop, Theme.StarBottom)
+                                       : ReskinKit.Star(Theme.CardStarDimTop, Theme.CardStarDimBottom);
+                    var star = Ui.Img(rt, "Star", sp, Color.white);
+                    star.raycastTarget = false;
+                    ReskinKit.At(star.rectTransform, CardW * 0.5f - 38f + s * 26f, 147f, 24f, 24f);
+                }
             }
         }
 
-        System.Collections.IEnumerator PreviewsNextFrame()
+        static Sprite Face(Color top, Color bottom) { return ReskinKit.CardFace(CardW, CardH, CardR, Lip, top, bottom); }
+
+        static void Fit(Text t, float maxD)
         {
-            yield return null; // the grid has laid out the cards
-            EnsurePreviews();
+            float k = Mathf.Min(1f, Theme.D(maxD) / Mathf.Max(1f, t.preferredWidth));
+            t.rectTransform.localScale = new Vector3(k, k, 1f);
         }
 
         // ------------------------------------------------------------------ tap
@@ -199,52 +217,82 @@ namespace ArrowPuzzle
         {
             if (!Campaign.IsShapeUnlocked(shape))
             {
-                toast.Show("Reach level " + Campaign.FirstLevel(shape) + " to unlock", ScreenKit.BottomD() + PanelH + PanelGap + 14f);
+                toast.Show("Reach level " + Campaign.FirstLevel(shape) + " to unlock",
+                           Ads.BannerHeightDesign + ReskinKit.TabsH + ToastGap);
                 return;
             }
             GameApp.I.CurrentLevel = Campaign.FirstLevel(shape); // its round-0 level (a replay once it is done)
             GameApp.I.Show("ScreenGame");
         }
 
+        void OnTab(int tab)
+        {
+            if (tab == 1) GameApp.I.Show("ScreenHome");
+            else ScreenThemes.Open();
+        }
+
         // ------------------------------------------------------------------ show / hide
 
         public override void OnShow()
         {
-            Save.CoinsChanged -= OnCoins;
-            Save.CoinsChanged += OnCoins;
+            Save.CoinsChanged -= SetCoins;
+            Save.CoinsChanged += SetCoins;
             Ads.BannerHeightChanged -= Layout;
             Ads.BannerHeightChanged += Layout;
             Ads.Banner(true, "ScreenShapes");
-            coins.Refresh();
-            BuildCards();
-            RefreshPanel();
+            SetCoins();
+            BuildSlots();
             Layout();
-            GameApp.I.StartCoroutine(PreviewsNextFrame());
         }
 
         public override void OnHide()
         {
-            Save.CoinsChanged -= OnCoins;
+            Save.CoinsChanged -= SetCoins;
             Ads.BannerHeightChanged -= Layout;
             Ads.Banner(false, "ScreenShapes");
             toast.Hide();
-            foreach (var c in cards) if (c.slot != null) Object.Destroy(c.slot.gameObject); // frees the thumbnail meshes
-            cards.Clear();
+            ClearCards();
         }
 
         public override bool OnBack()
         {
-            ScreenKit.GoBack("ScreenShapes");
+            // Themes is a neighbour tab, not a parent: its back returns here, so going back to it would loop
+            if (GameApp.I.PreviousScreen == "ScreenThemes") GameApp.I.Show("ScreenHome");
+            else ScreenKit.GoBack("ScreenShapes");
             return true;
         }
 
-        void OnCoins() { coins.Refresh(); }
+        void SetCoins()
+        {
+            coins.text = Save.Coins.ToString("N0", CultureInfo.InvariantCulture);
+            Fit(coins, CoinTextMax);
+        }
 
+        /// <summary>The tab bar above the banner, the grid between the header and the bar; scrolled to the top.</summary>
         void Layout()
         {
-            float bottom = ScreenKit.BottomD();
-            Ui.PlaceD(panel, Ui.BC, new Vector2(0.5f, 0f), new Vector2(0f, bottom + 4f), new Vector2(390f - ScreenKit.Side * 2f, PanelH));
-            ScreenKit.FitView(view, scroll, PanelH + PanelGap + 4f);
+            float under = Ads.BannerHeightDesign;
+            FitBackdrop();
+            Ui.PlaceD(tabs, Ui.BC, new Vector2(0.5f, 0f), new Vector2(0f, under), new Vector2(390f, ReskinKit.TabsH));
+            // under the tab bar, down past the safe area to the screen's edge
+            Ui.PlaceD(underTabs, Ui.BC, new Vector2(0.5f, 1f), new Vector2(0f, under), new Vector2(390f, under + 200f));
+            view.offsetMin = new Vector2(0f, Theme.D(under + ReskinKit.TabBarH));
+            view.offsetMax = new Vector2(0f, -Theme.D(ViewTop));
+            scroll.StopMovement();
+            content.anchoredPosition = Vector2.zero;
+            EnsureCards();
+        }
+
+        /// <summary>The backdrop covers the whole canvas (Root is the safe area), as on Home.</summary>
+        void FitBackdrop()
+        {
+            GameApp.I.CanvasRoot.GetWorldCorners(corners);
+            Vector2 bl = Root.InverseTransformPoint(corners[0]);
+            Vector2 tr = Root.InverseTransformPoint(corners[2]);
+            Vector2 min = Root.rect.min;
+            backdrop.anchorMin = backdrop.anchorMax = backdrop.pivot = Vector2.zero;
+            backdrop.anchoredPosition = bl - min;
+            backdrop.sizeDelta = tr - bl;
         }
     }
 }

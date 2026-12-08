@@ -348,6 +348,128 @@ namespace ArrowPuzzle
             });
         }
 
+        // ------------------------------------------------------------------ tab bar
+
+        public const float TabsH = 110f, TabBarH = 96f; // the selected tab is raised TabsH - TabBarH above the bar
+
+        /// <summary>
+        /// The Shapes / Home / Themes tab bar, 390 x TabsH (place the returned rect): the selected tab (0..2) is raised
+        /// and gold. onTap gets the tab tapped; the selected one does nothing.
+        /// </summary>
+        public static RectTransform TabBar(Transform parent, int selected, Action<int> onTap)
+        {
+            var tabs = Ui.New(parent, "Tabs");
+
+            var bar = Box(tabs, "Bar", Theme.Navy, 0.5f);
+            bar.raycastTarget = true;
+            At(bar.rectTransform, 0f, TabsH - TabBarH, 390f, TabBarH);
+            var blue = Gradient(Box(bar.rectTransform, "Fill", Color.white, 0.5f), Theme.TabTop, Theme.TabBottom);
+            Inset(blue.rectTransform, 0f, 4f, 0f, 0f);
+            var light = Box(bar.rectTransform, "Light", new Color(1f, 1f, 1f, 0.25f), 0.5f);
+            At(light.rectTransform, 0f, 4f, 390f, 3f);
+
+            var on = TopBox(tabs, "Selected", Theme.Navy, 22f);
+            At(on.rectTransform, 8f + 130f * selected, 0f, 114f, 104f);
+            var shine = Gradient(TopBox(on.rectTransform, "Shine", Color.white, 19f),
+                                 Color.Lerp(Theme.TabOnTop, Color.white, 0.5f), Color.Lerp(Theme.TabOnBottom, Color.white, 0.5f));
+            Inset(shine.rectTransform, 3f, 3f, 3f, 3f);
+            var body = Gradient(TopBox(on.rectTransform, "Body", Color.white, 19f), Theme.TabOnTop, Theme.TabOnBottom);
+            Inset(body.rectTransform, 3f, 7f, 3f, 3f);
+
+            string[] labels = { "Shapes", "Home", "Themes" }, icons = { "heart", "house", "palette" };
+            float[] sizes = { 28f, 31f, 31f };
+            for (int i = 0; i < 3; i++)
+            {
+                bool sel = i == selected;
+                var hit = Ui.Img(tabs, "Tab_" + labels[i], null, Color.clear);
+                var rt = hit.rectTransform;
+                At(rt, 130f * i, 0f, 130f, TabsH);
+                var ic = Icon(rt, icons[i], sizes[i] * (sel ? 1.35f : 1f));
+                ic.rectTransform.anchoredPosition = new Vector2(0f, Theme.D(TabsH * 0.5f - (sel ? 34f : 52f)));
+                var t = Title(rt, labels[i], sel ? 19f : 16f, Theme.OnColor, 2f, 3.5f);
+                Ui.PlaceD(t.rectTransform, Ui.TC, Ui.C, new Vector2(0f, sel ? -74.5f : -80.8f), new Vector2(130f, 26f));
+
+                var btn = hit.gameObject.AddComponent<Button>();
+                btn.targetGraphic = hit;
+                btn.transition = Selectable.Transition.None;
+                hit.gameObject.AddComponent<PressScale>();
+                int tab = i;
+                btn.onClick.AddListener(() =>
+                {
+                    Sfx.Play(Sfx.Id.Click);
+                    if (tab != selected) onTap(tab);
+                });
+            }
+            return tabs;
+        }
+
+        /// <summary>Places rt like the designs' HTML: left / top / width / height from the parent's top-left (centre pivot).</summary>
+        public static void At(RectTransform rt, float x, float y, float w, float h)
+        {
+            Ui.PlaceD(rt, Ui.TL, Ui.C, new Vector2(x + w * 0.5f, -(y + h * 0.5f)), new Vector2(w, h));
+        }
+
+        // ------------------------------------------------------------------ star and card
+
+        // the designs' star in its 24 x 24 viewBox (y down)
+        static readonly Vector2[] StarPath =
+        {
+            new Vector2(12f, 1.8f), new Vector2(15.1f, 8.1f), new Vector2(22f, 9.1f), new Vector2(17f, 14f), new Vector2(18.2f, 20.9f),
+            new Vector2(12f, 17.6f), new Vector2(5.8f, 20.9f), new Vector2(7f, 14f), new Vector2(2f, 9.1f), new Vector2(8.9f, 8.1f),
+        };
+
+        /// <summary>A small star: vertical gradient and a navy outline (1.6 of 24, round joins).</summary>
+        public static Sprite Star(Color top, Color bottom)
+        {
+            string key = "star" + ColorUtility.ToHtmlStringRGB(top) + ColorUtility.ToHtmlStringRGB(bottom);
+            Sprite sp;
+            if (baked.TryGetValue(key, out sp) && sp != null) return sp;
+            const int size = 96; // 4 px per viewBox unit
+            const float unit = size / 24f, half = 0.8f;
+            return baked[key] = Bake(size, size, (px, py) =>
+            {
+                var p = new Vector2(px, py) / unit;
+                bool inside = false;
+                float d = float.MaxValue;
+                for (int i = 0, j = StarPath.Length - 1; i < StarPath.Length; j = i++)
+                {
+                    Vector2 a = StarPath[j], b = StarPath[i];
+                    d = Mathf.Min(d, Segment(p, a, b));
+                    if ((a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y)) inside = !inside;
+                }
+                if (inside) d = -d;
+                Color fill = Color.Lerp(top, bottom, Mathf.InverseLerp(1.8f, 20.9f, p.y));
+                Color c = Color.Lerp(fill, Theme.Navy, Mathf.Clamp01((d + half) * unit + 0.5f));
+                c.a = Mathf.Clamp01((half - d) * unit + 0.5f);
+                return c;
+            });
+        }
+
+        /// <summary>
+        /// A whole small card as one sprite, w x (h + lipD) design px: fill (may be see-through), 3 px navy border and
+        /// the navy lip below it (CSS "0 lipD 0": only outside the box, so a see-through fill stays see-through).
+        /// </summary>
+        public static Sprite CardFace(float w, float h, float radiusD, float lipD, Color top, Color bottom)
+        {
+            string key = "card" + w + "/" + h + "/" + radiusD + "/" + lipD + ColorUtility.ToHtmlStringRGBA(top) + ColorUtility.ToHtmlStringRGBA(bottom);
+            Sprite sp;
+            if (baked.TryGetValue(key, out sp) && sp != null) return sp;
+            float hx = w * 0.5f, hy = h * 0.5f;
+            return baked[key] = Bake(Mathf.RoundToInt(w * BakePerD), Mathf.RoundToInt((h + lipD) * BakePerD), (px, py) =>
+            {
+                float x = px / BakePerD - hx, y = py / BakePerD - hy;
+                float d = BoxDistance(x, y, hx, hy, radiusD);
+                float box = Mathf.Clamp01(0.5f - d * BakePerD);
+                float lip = Mathf.Clamp01(0.5f - BoxDistance(x, y - lipD, hx, hy, radiusD) * BakePerD) * (1f - box);
+                Color c = Color.Lerp(Color.Lerp(top, bottom, (y + hy) / h), Theme.Navy,
+                                     Mathf.Clamp01((d + ButtonBorder) * BakePerD + 0.5f));
+                float a = c.a * box;
+                Color o = a + lip > 0f ? Color.Lerp(Theme.Navy, c, a / (a + lip)) : Theme.Navy;
+                o.a = a + lip;
+                return o;
+            });
+        }
+
         // ------------------------------------------------------------------ icons
 
         const float IconPad = 304f / 256f; // the PNGs have room for the outline around Phosphor's 256 box

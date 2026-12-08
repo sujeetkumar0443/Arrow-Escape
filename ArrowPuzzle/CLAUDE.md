@@ -3,7 +3,7 @@
 Unity 6 mobile game (portrait, Android). Whole UI is built **in code**; never edit scenes, prefabs or the Inspector.
 
 - Follow `UI_SPEC.md` exactly (colors, sizes, spacing, texts). It is the approved design.
-- Reskin (`ReskinDesign/RESKIN_SPEC.md` + one HTML per screen) replaces UI_SPEC screen by screen. Done so far: Splash, Home, Game, Level complete, Level failed, Bonus Spin. Shared pieces: `ReskinKit.cs` (titles, 3D buttons, panels, boxes, ribbon, `IconLabel`), `Weight.Title` (Lilita One), Phosphor icons (MIT) in `Resources/Icons/Phosphor` via `ReskinKit.Icon`.
+- Reskin (`ReskinDesign/RESKIN_SPEC.md` + one HTML per screen) replaces UI_SPEC screen by screen. Done so far: Splash, Home, Game, Level complete, Level failed, Bonus Spin, Shapes. Shared pieces: `ReskinKit.cs` (titles, 3D buttons, panels, boxes, ribbon, `IconLabel`, `TabBar`, `Star`, `CardFace`), `Weight.Title` (Lilita One), Phosphor icons (MIT) in `Resources/Icons/Phosphor` via `ReskinKit.Icon`.
 - Work on **one screen at a time**, only the screen named in the prompt. Do not touch other screens or the game logic unless the prompt says so.
 - One screen = one file in `Assets/ArrowPuzzle/Scripts/`: `ScreenXxx.cs`, or `PopupXxx.cs` (override `IsPopup => true`), deriving from `AppScreen`. GameApp finds it automatically; do not register it anywhere.
 - Build UI only with `Ui`, `Theme`, `Icons` and `ArrowGraphic`. Sizes are design px (`Ui.PlaceD`, `Theme.D`, the `...D` parameters). Never hard-code canvas units or colors; use `Theme` fields.
