@@ -97,6 +97,11 @@ namespace ArrowPuzzle
         public static readonly Color DropShadow = new Color(10f / 255f, 20f / 255f, 70f / 255f, 0.35f);
         public static readonly Color TabTop = Hex("#2B4DB8"), TabBottom = Hex("#1A2E80");
         public static readonly Color TabOnTop = Hex("#FFE27A"), TabOnBottom = Hex("#FFA41E");
+        // reskin Level complete: dim over the sky, coin pill, star gradient ends (top gold = YellowTop), confetti
+        public static readonly Color WinDim = new Color(8f / 255f, 16f / 255f, 60f / 255f, 0.62f);
+        public static readonly Color PillFill = new Color(16f / 255f, 30f / 255f, 100f / 255f, 0.8f);
+        public static readonly Color StarBottom = Hex("#FFB300"), StarDimTop = Hex("#8D9AD0"), StarDimBottom = Hex("#5566A8");
+        public static readonly Color[] Confetti = { Hex("#FF3D68"), Hex("#FFC21A"), Hex("#9BEF55"), Hex("#78CFFF"), Hex("#CF97FF"), Hex("#FFFFFF") };
         // default theme arrow colours of the reskin
         public static readonly Color[] GameArrows = { Hex("#FF3D68"), Hex("#2F7FF0"), Hex("#19A866"), Hex("#FF8A10"), Hex("#8E4BF0"), Hex("#1A2766") };
 

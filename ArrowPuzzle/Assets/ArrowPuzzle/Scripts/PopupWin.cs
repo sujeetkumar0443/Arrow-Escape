@@ -6,15 +6,17 @@ using UnityEngine.UI;
 namespace ArrowPuzzle
 {
     /// <summary>
-    /// Full-screen Level complete, opened by PopupBonusSpin after the bonus wheel (cream over the whole screen,
-    /// content in the safe area). Opening: an arrow sweeps across, the LEVEL COMPLETE! ribbon stamps down (shake +
-    /// gold ring) and moves up, the content slides in, the earned smiley stars pop in one by one (confetti), the coin
-    /// card pops in, then Home / NEXT LEVEL fade in. The coin card shows what this win paid: "+25 coins earned"
-    /// (GameApp.BonusMult 0 = No thanks) or "+(25 x N) coins earned with bonus spin" with a gold xN badge. The medium
-    /// 300x250 MREC (MrecSlot, MrecKind.Win) goes under the row. Tapping before the buttons appear skips to the end. Unscaled time,
-    /// t = s since OnShow; the one-shot timeline is a pure function of t (Apply), the idle life (wiggle, blink,
-    /// sparkles, "z") runs every frame after it (ApplyLife). NEXT / Home: interstitial (today's rules), skipped once
-    /// right after the bonus wheel's rewarded ad (GameApp.SkipInterstitialOnce).
+    /// Full-screen Level complete, opened by PopupBonusSpin after the bonus wheel ("game style",
+    /// ReskinDesign/Complete.html: sky, arrow pattern, dim and slowly turning rays; three stars; the red ribbon over a
+    /// white panel with the cleared picture, "You freed the X!" and the coin pill; round blue Home + green NEXT).
+    /// Opening: an arrow sweeps across, the ribbon stamps down (shake + gold ring) and moves up, the content slides in,
+    /// the earned stars pop in one by one (confetti), the coin pill pops in, then Home / NEXT fade in. The pill shows
+    /// what this win paid: "+25", or "+(25 x N)" with a gold xN badge after the bonus wheel. The medium 300x250 MREC
+    /// (MrecSlot, MrecKind.Win) goes under the row; when it has a place, everything above it is laid out smaller.
+    /// Tapping before the buttons appear skips to the end. Unscaled time, t = s since OnShow; the one-shot timeline is
+    /// a pure function of t (Apply), the idle life (rays, wiggle, sparkles, "z") runs every frame after it (ApplyLife).
+    /// NEXT / Home: interstitial (today's rules), skipped once right after the bonus wheel's rewarded ad
+    /// (GameApp.SkipInterstitialOnce).
     /// </summary>
     public class PopupWin : AppScreen
     {
@@ -25,29 +27,28 @@ namespace ArrowPuzzle
         const float SweepBody = 300f, SweepThick = 26f, SweepHead = 56f, GhostLag = 0.04f;
         const int Ghosts = 3;
         const float BannerYFrac = 0.43f;                                                    // banner / sweep y while stamping, of the safe height
-        const float BannerW = 330f, BannerH = 48f, BannerTilt = 6f, BannerFont = 28f, BannerEdgeD = 6f;
+        const float BannerW = 330f, BannerH = 58f, BarW = 270f, TailW = 50f, TailH = 52f, BannerTilt = 6f, BannerFont = 28f;
         const float BannerBig = 440f / 330f;                                                // stamp size: about 440 wide
         const float StampT0 = 0.7f, StampT1 = 0.95f, StampScale = 1.6f, StampBack = 2.4f;
         const float ShakeT0 = 0.95f, ShakeT1 = 1.3f, ShakeAmp = 7f, ShakeFreq = 70f;
         const float RingT0 = 0.95f, RingT1 = 1.45f, RingR0 = 60f, RingR1 = 360f, RingW0 = 8f, RingW1 = 1f;
         const float MoveT0 = 1.5f, MoveT1 = 2.0f;
         const float CardT0 = 1.7f, CardT1 = 2.3f;                                           // the content body slides up from below the screen
-        // stars: 66 / 90 / 66, sides tilted +-10, centre 8 higher
-        const float MidD = 90f, SideD = 66f, SideX = 96f, SideTilt = 10f;
+        // stars: 80 / 100 / 80, the centre one 30 higher
+        const float MidD = 100f, SideD = 80f, SideX = 100f;
         const float PopT0 = 2.05f, PopEvery = 0.5f, PopTime = 0.42f, PopPeak = 1.28f, PopPeakAt = 0.6f;
         const float WiggleDeg = 4f, WiggleScale = 0.03f, WiggleRamp = 0.4f;
-        const float BlinkEvery = 3.2f, BlinkTime = 0.14f;
         const float ZLoop = 2.4f, ZRise = 12f;
         const float StarRingR0 = 24f, StarRingR1 = 90f, StarRingW0 = 5f, StarRingW1 = 1f, StarRingTime = 0.5f;
         const float LandShake = 3f, LandShakeTime = 0.2f;
-        // coin card: white 326 x 92, radius 26, 7 px #E3DACB edge; coin 48, "+N" 40 bold, note 16; gold xN badge
-        const float CoinCardW = 326f, CoinCardH = 92f, CoinCardR = 26f, CoinCardEdgeD = 7f;
-        const float CoinD = 48f, CoinGap = 12f, AmountFont = 40f, NoteFont = 16f, AmountY = 11f, NoteY = -18f;
-        const float BadgeW = 62f, BadgeH = 34f, BadgeEdgeD = 3f, BadgeFont = 20f, BadgeTilt = -8f, BadgeX = -26f;
+        // panel 342 wide; picture box 182; coin pill 160 x 54; gold xN badge on the pill's top-right end
+        const float PanelW = 342f, PicD = 182f, PreviewD = 166f;
+        const float PillW = 160f, PillH = 54f, CoinD = 36f, CoinGap = 10f, AmountFont = 30f, CaptionFont = 18f;
+        const float BadgeW = 52f, BadgeH = 30f, BadgeEdgeD = 3f, BadgeFont = 20f, BadgeTilt = -8f, BadgeX = -2f;
         const float CoinCardT0 = 2.6f, CoinCardT1 = 2.95f;
-        // the row: round-ish Home (64) + 12 + NEXT LEVEL
-        const float ButtonW = 342f, NextH = 60f, RowGap = 12f, HomeW = 64f, HomeEdgeD = 3f, NextEdgeD = 5f;
-        const float NextW = ButtonW - HomeW - RowGap;
+        // the row: round Home (84) + 16 + NEXT (218), centres from the screen centre
+        const float HomeD = 84f, NextW = 218f, RowH = 84f, HomeX = -117f, NextX = 50f;
+        const float RaySize = 800f, RaySpeed = 8f; // deg per s
         const float ButtonsT0 = 3.0f, ButtonsT1 = 3.4f;
         const float SkipBefore = 3.0f;
         const int ConfettiCount = 50;
@@ -55,23 +56,16 @@ namespace ArrowPuzzle
         const float ConfettiSpeed = 500f, ConfettiGravity = 700f;
         const int ConfettiSeed = 7;
 
-        // ---- vertical layout, design px from the safe-area top: normal / compact (MrecSlot.Plan, t = 0 .. 1).
-        // The stars shrink (x 0.8) and the gaps tighten; text, card and button sizes never change, the ad never does.
-        //   normal : banner 16..70 (incl. edge), stars 105..193, coin card 232..331, row 346..411, MREC top 444
-        //   compact: banner 8..62,                stars 82..154, coin card 172..271, row 286..351, MREC top 384
-        const float BannerCY = 40f, CBannerCY = 32f;
-        const float MidY = 152f, CMidY = 120f, SideY = 160f, CSideY = 127f, CStarScale = 0.8f; // star centres
-        const float CoinCardTop = 232f, CCoinCardTop = 172f;
-        const float NextTop = 346f, CNextTop = 286f;
+        // ---- vertical layout, design px from the safe-area top (ApplyLayout).
+        // No ad: Complete.html on 844 (stars 110 / 140, ribbon 235, panel 236..616, row 642..726), closing up towards
+        // 693 (16:9); below 670 the picture gives way.
+        // With the MREC (top 444, or 384 compact): everything ends above its frame.
+        const float DesignH = 844f, ShortH = 693f;
+        const float NextTop = 340f, CNextTop = 280f; // the row with an ad under it; the MREC moves up by the same 60
 
         const float End = ConfettiT0 + ConfettiLife + 0.05f;                                // last one-shot thing done
 
-        // ---- colours (UI_SPEC palette via Theme; the rest only exist on this screen)
-        static Color RoundEdge { get { return Theme.ListEdge; } } // Home button's raised edge (as the ad frame); theme
-        static readonly Color Cheek = new Color(1f, 122f / 255f, 102f / 255f, 0.75f); // #FF7A66 at 75 %
-        static readonly Color SparkleColor = Theme.Hex("#FFC82E");
-        static readonly Color CoinEdge = Theme.Hex("#D98E00");
-        static readonly Color BadgeEdge = Theme.Hex("#C98410");
+        static Sprite starGold, starDim, tailLeft, tailRight;
 
         RectTransform safe, content, card, banner;
         CanvasGroup bannerGroup, buttonsGroup;
@@ -89,16 +83,21 @@ namespace ArrowPuzzle
         GameObject skipCatcher;
         MrecSlot mrec; // 300x250 MREC (or its shimmer) under the button row, once the body is in place
 
-        // coin card
-        RectTransform coinCard, coinRt, amountRt, noteRt;
+        // panel and coin pill
+        RectTransform rays, panel, picture;
+        Image pictureFill;
+        Text captionText;
+        GameObject preview;
+        RectTransform coinCard, coinRt, amountRt;
         CanvasGroup coinCardGroup;
-        Text amountText, noteText;
+        Text amountText;
         GameObject badge;
         Text badgeText;
 
         RectTransform homeRt, nextRt;
 
-        float midY = MidY, sideY = SideY, bannerCY = BannerCY, starScale = 1f; // current layout (ApplyLayout)
+        float midY = 110f, sideY = 140f, bannerCY = 235f, bannerRest = 1f, starScale = 1f; // current layout (ApplyLayout)
+        bool adRoom; // the MREC has a place on this show
         float screenH, t0; // screenH = safe-area height (canvas units)
         int earned;
         bool confettiOn, skipped, settled;
@@ -107,22 +106,28 @@ namespace ArrowPuzzle
 
         sealed class StarView
         {
-            public RectTransform root, eyeL, eyeR, z;
+            public RectTransform root, z;
             public Text zText;
             public readonly List<RectTransform> sparkles = new List<RectTransform>();
             public readonly List<Image> sparkleG = new List<Image>();
-            public float tilt;
             public Vector2 zBase;
         }
 
         protected override void Build()
         {
-            // full screen: cream over the whole screen (blocks taps to the game), content inside the safe area
-            var bg = Ui.Img(Root, "Bg", null, Theme.Bg);
-            Theme.PaintBg(bg);
+            // full screen over the game (blocks taps to it): sky, arrow pattern, dim; content inside the safe area
+            var bg = Ui.Img(Root, "Sky", ReskinKit.Sky, Color.white);
             Ui.Fill(bg.rectTransform);
+            ReskinKit.ArrowPattern(Root);
+            var dim = Ui.Img(Root, "Dim", null, Theme.WinDim);
+            Ui.Fill(dim.rectTransform);
+            dim.raycastTarget = false;
             safe = Ui.New(Root, "Safe");
             Ui.FitSafeArea(safe);
+            var burst = Ui.Img(safe, "Rays", ReskinKit.Rays, Color.white);
+            burst.raycastTarget = false;
+            rays = burst.rectTransform;
+            Ui.PlaceD(rays, Ui.TC, Ui.C, new Vector2(0f, -300f), new Vector2(RaySize, RaySize));
             content = Ui.New(safe, "Content");
             Ui.Fill(content);
 
@@ -134,7 +139,7 @@ namespace ArrowPuzzle
             for (int i = 0; i < ConfettiCount; i++)
             {
                 bool round = i % 2 == 0;
-                var c = Ui.Img(layer, "c", round ? Theme.Circle : Theme.Rounded, Theme.Palette[i % Theme.Palette.Length], round ? 0f : 2f);
+                var c = Ui.Img(layer, "c", round ? Theme.Circle : Theme.Rounded, Theme.Confetti[i % Theme.Confetti.Length], round ? 0f : 2f);
                 c.raycastTarget = false;
                 c.rectTransform.anchorMin = c.rectTransform.anchorMax = Ui.TC;
                 c.rectTransform.pivot = Ui.C;
@@ -151,20 +156,13 @@ namespace ArrowPuzzle
                 a.raycastTarget = false;
                 a.thickness = Theme.D(SweepThick);
                 a.headSize = Theme.D(SweepHead);
-                var col = Theme.Palette[0];
+                var col = Theme.TitleGold;
                 col.a = g == 0 ? 1f : 0.5f / g;
                 a.color = col;
                 sweep[g] = a;
             }
 
-            // coral LEVEL COMPLETE! ribbon: stamps at the centre, then rests at the top
-            var bImg = Ui.Img(content, "Banner", Theme.Rounded, Theme.Accent, 12f);
-            bImg.raycastTarget = false;
-            banner = bImg.rectTransform;
-            Ui.PlaceD(banner, Ui.TC, Ui.C, Vector2.zero, new Vector2(BannerW, BannerH));
-            AddEdge(bImg, Theme.AccentShadow, BannerEdgeD);
-            bannerGroup = bImg.gameObject.AddComponent<CanvasGroup>();
-            Ui.Fill(Ui.Label(banner, "LEVEL COMPLETE!", BannerFont, Theme.AccentText, Weight.Bold).rectTransform);
+            BuildRibbon();
 
             bigRing = Ring(content, Ui.TC, Vector2.zero);
 
@@ -186,116 +184,187 @@ namespace ArrowPuzzle
             card.pivot = Ui.TC;
             card.offsetMin = card.offsetMax = Vector2.zero;
 
-            // stars: a sleepy grey and a happy gold one per slot (OnShow shows one of them); left, middle, right
-            float[] tilt = { SideTilt, 0f, -SideTilt }; // Unity z (CSS -10 / +10 deg)
+            // stars: a dim sleeping and a gold one per slot (OnShow shows one of them); left, middle, right
             for (int i = 0; i < 3; i++)
             {
                 float d = i == 1 ? MidD : SideD;
-                sleepy[i] = BuildSleepyStar(card, i, d, tilt[i]);
-                happy[i] = BuildHappyStar(card, i, d, tilt[i]);
+                sleepy[i] = BuildSleepyStar(card, i, d);
+                happy[i] = BuildHappyStar(card, i, d);
                 starRings[i] = Ring(card, Ui.TC, Vector2.zero);
             }
 
-            BuildCoinCard(card);
+            BuildPanel(card);
 
             var buttons = Ui.New(card, "Buttons");
             Ui.Fill(buttons);
             buttonsGroup = buttons.gameObject.AddComponent<CanvasGroup>();
 
-            // Home on the left of the row: white, 3 px raised edge, home icon (same press squash, same interstitial rule)
-            var home = Ui.Btn(buttons, "", Theme.Card, Theme.Ink, 20f, NextH * 0.5f, RoundEdge, HomeEdgeD,
-                              () => AfterAd(GoHome), Icon.Home, 26f, Weight.Semi);
-            home.name = "Btn_Home";
-            homeRt = (RectTransform)home.transform;
-            Ui.PlaceD(homeRt, Ui.TC, new Vector2(-(ButtonW - HomeW) * 0.5f, -NextTop), new Vector2(HomeW, NextH));
+            // round blue Home on the left of the row (same interstitial rule)
+            RectTransform inside;
+            homeRt = ReskinKit.Button3D(buttons, "Btn_Home", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, HomeD * 0.5f,
+                                        8f, 25f, () => AfterAd(GoHome), out inside);
+            Ui.PlaceD(homeRt, Ui.TC, new Vector2(HomeX, -NextTop), new Vector2(HomeD, RowH));
+            ReskinKit.Icon(inside, "house", 36f);
 
-            var next = Ui.Btn(buttons, "NEXT LEVEL", Theme.Accent, Theme.AccentText, 24f, 20f, Theme.AccentShadow, NextEdgeD, OnNextTap);
-            nextRt = (RectTransform)next.transform;
-            Ui.PlaceD(nextRt, Ui.TC, new Vector2((ButtonW - NextW) * 0.5f, -NextTop), new Vector2(NextW, NextH));
-            var arrow = Icons.Make(next.transform, Icon.ArrowRight, Theme.AccentText, 24f, 3f);
-            Ui.Size(arrow, 24f, 24f);
-            Ui.AddShimmer(nextRt, 20f, ButtonsT1); // first sweep once the button is in
+            nextRt = ReskinKit.Button3D(buttons, "Btn_Next", Theme.GreenTop, Theme.GreenBottom, Theme.GreenEdge, 28f,
+                                        19f, 25f, OnNextTap, out inside);
+            Ui.PlaceD(nextRt, Ui.TC, new Vector2(NextX, -NextTop), new Vector2(NextW, RowH));
+            var label = ReskinKit.Title(inside, "NEXT", 36f, Theme.OnColor, 2f, 3.5f);
+            Ui.PlaceD(label.rectTransform, Ui.C, new Vector2(-19f, 1f), new Vector2(110f, 46f));
+            var arrow = ReskinKit.Icon(inside, "play", 32f);
+            arrow.rectTransform.anchoredPosition = new Vector2(Theme.D(46f), 0f);
+            Ui.AddShimmer(inside, 28f, ButtonsT1); // first sweep once the button is in
 
             // MREC frame under the row, in the safe rect (not the body: the ad is a native view and never slides or
             // shakes); placed per show (OnShow), shown once the body is in place
             mrec = MrecSlot.Create(safe, MrecKind.Win, "PopupWin", PlanMrec, t => ApplyLayout(t, false));
         }
 
-        /// <summary>White coin card: coin + "+N" + a note, centred as one block (SetCoins); a gold xN badge on its top-right corner.</summary>
-        void BuildCoinCard(RectTransform parent)
+        /// <summary>White panel: the cleared level's picture, "You freed the X!" and the coin pill.</summary>
+        void BuildPanel(RectTransform parent)
         {
-            var img = Ui.Img(parent, "CoinCard", Theme.Rounded, Theme.Card, CoinCardR);
-            img.raycastTarget = false;
+            panel = Ui.New(parent, "Panel");
+            ReskinKit.Panel(panel, 30f);
+
+            var edge = ReskinKit.Box(panel, "Picture", Theme.PictureEdge, 24f);
+            picture = edge.rectTransform;
+            pictureFill = ReskinKit.Box(picture, "Fill", Theme.PanelTop, 21f);
+            ReskinKit.Inset(pictureFill.rectTransform, 3f, 3f, 3f, 3f);
+
+            captionText = Ui.Label(panel, "", CaptionFont, Theme.BodyText, Weight.Bold);
+
+            BuildCoinPill(panel);
+        }
+
+        /// <summary>Navy coin pill: coin + "+N", centred as one block (SetCoins); a gold xN badge on its top-right end.</summary>
+        void BuildCoinPill(RectTransform parent)
+        {
+            // see-through navy (over the white panel, as designed) with a solid navy border
+            var img = ReskinKit.Box(parent, "CoinPill", Theme.PillFill, PillH * 0.5f);
             coinCard = img.rectTransform;
-            Ui.PlaceD(coinCard, Ui.TC, new Vector2(0f, -CoinCardTop), new Vector2(CoinCardW, CoinCardH));
-            AddEdge(img, Theme.CardShadow, CoinCardEdgeD);
             coinCardGroup = img.gameObject.AddComponent<CanvasGroup>();
+            Ui.Fill(ReskinKit.Outline(coinCard, Theme.Navy, PillH * 0.5f, 3f).rectTransform);
 
-            coinRt = Coin(coinCard, CoinD);
-            Ui.PlaceD(coinRt, Ui.C, Ui.C, Vector2.zero, new Vector2(CoinD, CoinD));
+            coinRt = ReskinKit.Icon(coinCard, "coin", CoinD).rectTransform;
 
-            amountText = Ui.Label(coinCard, "+25", AmountFont, Theme.Ink, Weight.Bold, TextAnchor.MiddleLeft);
+            amountText = ReskinKit.Title(coinCard, "+25", AmountFont, Theme.OnColor, 2f, 3.5f);
+            amountText.alignment = TextAnchor.MiddleLeft;
             amountRt = amountText.rectTransform;
-            Ui.PlaceD(amountRt, Ui.C, new Vector2(0f, 0.5f), new Vector2(0f, AmountY), new Vector2(240f, 50f));
-            noteText = Ui.Label(coinCard, "coins earned", NoteFont, Theme.InkSoft, Weight.Medium, TextAnchor.MiddleLeft);
-            noteRt = noteText.rectTransform;
-            Ui.PlaceD(noteRt, Ui.C, new Vector2(0f, 0.5f), new Vector2(0f, NoteY), new Vector2(260f, 22f));
+            Ui.PlaceD(amountRt, Ui.C, new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(100f, 40f));
 
-            var b = Ui.Img(coinCard, "Badge", Theme.Rounded, Theme.Gold, BadgeH * 0.5f);
-            b.raycastTarget = false;
+            var b = ReskinKit.Box(coinCard, "Badge", Theme.Navy, BadgeH * 0.5f);
             Ui.PlaceD(b.rectTransform, Ui.TR, Ui.C, new Vector2(BadgeX, 0f), new Vector2(BadgeW, BadgeH));
             b.rectTransform.localEulerAngles = new Vector3(0f, 0f, BadgeTilt);
-            AddEdge(b, BadgeEdge, BadgeEdgeD);
-            badgeText = Ui.Label(b.rectTransform, "x10", BadgeFont, Theme.Ink, Weight.Bold);
+            var gold = ReskinKit.Gradient(ReskinKit.Box(b.rectTransform, "Fill", Color.white, BadgeH * 0.5f - BadgeEdgeD),
+                                          Theme.YellowTop, Theme.YellowBottom);
+            ReskinKit.Inset(gold.rectTransform, BadgeEdgeD, BadgeEdgeD, BadgeEdgeD, BadgeEdgeD);
+            badgeText = ReskinKit.Title(b.rectTransform, "x10", BadgeFont, Theme.OnColor, 1.5f, 2f);
             Ui.Fill(badgeText.rectTransform);
             badge = b.gameObject;
         }
 
         /// <summary>
-        /// What this win paid: BonusMult 0 = "+25 coins earned"; N = "+(25 x N) coins earned with bonus spin" and the xN
-        /// badge. Coin + text are centred as one block on the card (measured from the texts' preferred widths).
+        /// What this win paid: BonusMult 0 = "+25"; N = "+(25 x N)" and the xN badge. Coin + text are centred as one
+        /// block on the pill (measured from the text's preferred width).
         /// </summary>
         void SetCoins(int mult)
         {
             bool bonus = mult > 0;
             amountText.text = "+" + Save.WinCoins * (bonus ? mult : 1);
-            noteText.text = bonus ? "coins earned with bonus spin" : "coins earned";
             badge.SetActive(bonus);
             badgeText.text = "x" + mult;
 
-            float textW = Mathf.Max(amountText.preferredWidth, noteText.preferredWidth) / Theme.K;
+            float textW = amountText.preferredWidth / Theme.K;
             float left = -(CoinD + CoinGap + textW) * 0.5f;
             coinRt.anchoredPosition = new Vector2(Theme.D(left + CoinD * 0.5f), 0f);
-            float textX = Theme.D(left + CoinD + CoinGap);
-            amountRt.anchoredPosition = new Vector2(textX, Theme.D(AmountY));
-            noteRt.anchoredPosition = new Vector2(textX, Theme.D(NoteY));
+            amountRt.anchoredPosition = new Vector2(Theme.D(left + CoinD + CoinGap), Theme.D(1f));
+        }
+
+        /// <summary>The level just cleared, as on Home's card (arrows only; the default theme uses the reskin colours).</summary>
+        void SetPicture()
+        {
+            int level = GameApp.I.CurrentLevel;
+            captionText.text = "You freed the " + Campaign.TypeTitle(level) + "!";
+            ClearPicture();
+            var data = Levels.TryGet(level);
+            if (data == null) return;
+            var theme = Theme.Current ?? Themes.Get(Themes.Default);
+            var look = new ThemeData
+            {
+                Id = theme.Id, Card = theme.Card, Ink = theme.Ink, Tile = Color.clear,
+                Lines = theme.Id == Themes.Default ? Theme.GameArrows : theme.Lines, LineMode = theme.LineMode, Glow = theme.Glow,
+            };
+            pictureFill.color = theme.Card; // dark themes keep their light arrows readable
+            preview = LevelPreview.Create(picture, data, look, new Vector2(PreviewD, PreviewD), false).gameObject;
+        }
+
+        void ClearPicture()
+        {
+            if (preview != null) Object.Destroy(preview); // frees the preview meshes
+            preview = null;
+        }
+
+        // ------------------------------------------------------------------ ribbon
+
+        /// <summary>The red LEVEL COMPLETE! ribbon (two notched tails behind the bar): stamps at the centre, then rests.</summary>
+        void BuildRibbon()
+        {
+            banner = Ui.New(content, "Banner");
+            Ui.PlaceD(banner, Ui.TC, Ui.C, Vector2.zero, new Vector2(BannerW, BannerH));
+            bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
+            bannerGroup.blocksRaycasts = false;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var tail = Ui.Img(banner, "Tail", Tail(side > 0), Color.white);
+                tail.raycastTarget = false;
+                Ui.PlaceD(tail.rectTransform, Ui.C, new Vector2(side * (BannerW - TailW) * 0.5f, -11f), new Vector2(TailW, TailH));
+            }
+            var block = ReskinKit.Box(banner, "Block", Theme.Navy, 12f);
+            Ui.PlaceD(block.rectTransform, Ui.C, new Vector2(0f, -5f), new Vector2(BarW, BannerH));
+            var bar = ReskinKit.Box(banner, "Bar", Theme.Navy, 12f);
+            Ui.PlaceD(bar.rectTransform, Ui.C, Vector2.zero, new Vector2(BarW, BannerH));
+            var low = ReskinKit.Box(bar.rectTransform, "Edge", Theme.RedEdge, 9f);
+            ReskinKit.Inset(low.rectTransform, 3f, 3f, 3f, 3f);
+            var fill = ReskinKit.Gradient(ReskinKit.Box(bar.rectTransform, "Fill", Color.white, 9f), Theme.RedTop, Theme.RedBottom);
+            ReskinKit.Inset(fill.rectTransform, 3f, 3f, 3f, 9f);
+            var title = ReskinKit.Title(banner, "LEVEL COMPLETE!", BannerFont, Theme.OnColor, 2.5f, 4f);
+            Ui.PlaceD(title.rectTransform, Ui.C, new Vector2(0f, 2.5f), new Vector2(BarW, 40f));
+        }
+
+        /// <summary>One end of the ribbon, 50 x 52: dark red with a 3 px navy line and a notch 22 % deep.</summary>
+        static Sprite Tail(bool right)
+        {
+            var cached = right ? tailRight : tailLeft;
+            if (cached != null) return cached;
+            const int w = 150, h = 156; // 3 px per design px
+            var sp = ReskinKit.Bake(w, h, (x, y) =>
+            {
+                float u = right ? w - x : x; // 0 = the notched outer end
+                float notch = 0.22f * w * (1f - Mathf.Abs(y - h * 0.5f) / (h * 0.5f));
+                float inside = u - notch;
+                if (inside <= 0f) return Color.clear;
+                float edge = Mathf.Min(Mathf.Min(inside, w - u), Mathf.Min(y, h - y));
+                Color c = edge < 9f ? Theme.Navy : Theme.RedEdge;
+                c.a = Mathf.Clamp01(inside);
+                return c;
+            });
+            if (right) tailRight = sp; else tailLeft = sp;
+            return sp;
         }
 
         // ------------------------------------------------------------------ stars
 
-        /// <summary>
-        /// Gold rounded star (WinArt.StarGold: back layer, body, lighter inner star, highlight arc) with the face:
-        /// eyes 8.5 % of the size with a white shine (they blink), pink cheeks, an open smile 17 % wide with a tongue,
-        /// and three twinkling 4-point sparkles around it.
-        /// </summary>
-        StarView BuildHappyStar(RectTransform parent, int i, float s, float tilt)
+        /// <summary>Gold star with three twinkling 4-point sparkles around it.</summary>
+        StarView BuildHappyStar(RectTransform parent, int i, float s)
         {
-            var v = StarRoot(parent, "Happy" + i, s, tilt, WinArt.StarGold);
-
-            float eye = 0.085f * s;
-            v.eyeL = Eye(v.root, "EyeL", new Vector2(-0.12f * s, 0.03f * s), eye);
-            v.eyeR = Eye(v.root, "EyeR", new Vector2(0.12f * s, 0.03f * s), eye);
-            Dot(v.root, "CheekL", Cheek, new Vector2(-0.245f * s, -0.075f * s), new Vector2(0.13f * s, 0.08f * s));
-            Dot(v.root, "CheekR", Cheek, new Vector2(0.245f * s, -0.075f * s), new Vector2(0.13f * s, 0.08f * s));
-            var smile = Ui.Img(v.root, "Smile", WinArt.Smile, Color.white);       // colours baked (dark + pink tongue)
-            smile.raycastTarget = false;
-            Ui.PlaceD(smile.rectTransform, Ui.C, Ui.C, new Vector2(0f, -0.085f * s), new Vector2(0.17f * s, 0.085f * s));
+            var v = StarRoot(parent, "Happy" + i, s, StarSprite(true));
 
             // sparkles around the star: (x, y, size) relative to the star size
-            float[,] sp = { { -0.62f, 0.46f, 0.22f }, { 0.63f, 0.5f, 0.17f }, { 0.7f, -0.24f, 0.18f } };
+            float[,] sp = { { -0.5f, 0.38f, 0.2f }, { 0.5f, 0.42f, 0.15f }, { 0.54f, -0.24f, 0.16f } };
             for (int k = 0; k < sp.GetLength(0); k++)
             {
-                var img = Ui.Img(v.root, "Sparkle" + k, WinArt.Sparkle, SparkleColor);
+                var img = Ui.Img(v.root, "Sparkle" + k, WinArt.Sparkle, Theme.OnColor);
                 img.raycastTarget = false;
                 Ui.PlaceD(img.rectTransform, Ui.C, Ui.C, new Vector2(sp[k, 0] * s, sp[k, 1] * s), new Vector2(sp[k, 2] * s, sp[k, 2] * s));
                 v.sparkles.Add(img.rectTransform);
@@ -305,83 +374,121 @@ namespace ArrowPuzzle
             return v;
         }
 
-        /// <summary>Grey rounded star (WinArt.StarGrey: back layer + body), closed eyes, a flat mouth and a floating "z".</summary>
-        StarView BuildSleepyStar(RectTransform parent, int i, float s, float tilt)
+        /// <summary>A star not earned: dim blue, with a floating "z".</summary>
+        StarView BuildSleepyStar(RectTransform parent, int i, float s)
         {
-            var v = StarRoot(parent, "Sleepy" + i, s, tilt, WinArt.StarGrey);
+            var v = StarRoot(parent, "Sleepy" + i, s, StarSprite(false));
 
-            for (int k = -1; k <= 1; k += 2)
-            {
-                var eye = Ui.Img(v.root, k < 0 ? "EyeL" : "EyeR", WinArt.SleepyEye, Theme.InkSoft);
-                eye.raycastTarget = false;
-                Ui.PlaceD(eye.rectTransform, Ui.C, Ui.C, new Vector2(k * 0.12f * s, 0.01f * s), new Vector2(0.13f * s, 0.065f * s));
-            }
-            float th = Mathf.Max(2.5f, 0.035f * s);
-            var mouth = Ui.Img(v.root, "Mouth", Theme.Rounded, Theme.InkSoft, th * 0.5f);
-            mouth.raycastTarget = false;
-            Ui.PlaceD(mouth.rectTransform, Ui.C, Ui.C, new Vector2(0f, -0.12f * s), new Vector2(0.14f * s, th));
-
-            v.zText = Ui.Label(v.root, "z", Mathf.Max(13f, 0.3f * s), Theme.InkSoft, Weight.Bold);
+            v.zText = ReskinKit.Title(v.root, "z", Mathf.Max(15f, 0.24f * s), Theme.OnColor, 1.5f, 2f);
             v.z = v.zText.rectTransform;
-            v.zBase = new Vector2(0.46f * s, 0.42f * s);
+            v.zBase = new Vector2(0.36f * s, 0.36f * s);
             Ui.PlaceD(v.z, Ui.C, Ui.C, v.zBase, new Vector2(0.4f * s, 0.4f * s));
             v.root.gameObject.SetActive(false);
             return v;
         }
 
-        /// <summary>Star root at the slot (ApplyLayout sets x / y; origin = the star's centre) with the generated body.</summary>
-        static StarView StarRoot(RectTransform parent, string name, float s, float tilt, Sprite body)
+        /// <summary>Star root at the slot (ApplyLayout sets x / y; origin = the star's centre) with the baked body.</summary>
+        static StarView StarRoot(RectTransform parent, string name, float s, Sprite body)
         {
-            var v = new StarView { tilt = tilt };
+            var v = new StarView();
             v.root = Ui.New(parent, name);
             Ui.PlaceD(v.root, Ui.TC, Ui.C, Vector2.zero, new Vector2(s, s));
-            v.root.localEulerAngles = new Vector3(0f, 0f, tilt);
             var img = Ui.Img(v.root, "Body", body, Color.white);
             img.raycastTarget = false;
-            Ui.PlaceD(img.rectTransform, Ui.C, Ui.C, new Vector2(0f, WinArt.StarBoxCY * s), new Vector2(WinArt.StarBox * s, WinArt.StarBox * s));
+            Ui.Fill(img.rectTransform);
             return v;
         }
 
-        /// <summary>Dark eye with a small white shine (a child, so a blink squashes both).</summary>
-        static RectTransform Eye(RectTransform parent, string name, Vector2 posD, float d)
+        // Complete.html's star, in its 24 x 24 viewBox (y down)
+        static readonly Vector2[] StarPath =
         {
-            var eye = Dot(parent, name, Theme.Ink, posD, new Vector2(d, d * 1.15f));
-            Dot(eye, "Shine", Color.white, new Vector2(0.2f * d, 0.25f * d), new Vector2(0.38f * d, 0.38f * d));
-            return eye;
+            new Vector2(12f, 1.8f), new Vector2(15.1f, 8.1f), new Vector2(22f, 9.1f), new Vector2(17f, 14f), new Vector2(18.2f, 20.9f),
+            new Vector2(12f, 17.6f), new Vector2(5.8f, 20.9f), new Vector2(7f, 14f), new Vector2(2f, 9.1f), new Vector2(8.9f, 8.1f),
+        };
+
+        /// <summary>The design's star: vertical gradient, navy outline (1.6 of 24, round joins) and a white shine stroke.</summary>
+        static Sprite StarSprite(bool gold)
+        {
+            var cached = gold ? starGold : starDim;
+            if (cached != null) return cached;
+            const int size = 288; // 12 px per viewBox unit
+            const float unit = size / 24f, half = 0.8f;
+            Color top = gold ? Theme.YellowTop : Theme.StarDimTop, bottom = gold ? Theme.StarBottom : Theme.StarDimBottom;
+            Vector2 s0 = new Vector2(8.5f, 9.3f), s1 = new Vector2(10.9f, 8.9f);
+            var sp = ReskinKit.Bake(size, size, (px, py) =>
+            {
+                var p = new Vector2(px, py) / unit;
+                bool inside = false;
+                float d = float.MaxValue;
+                for (int i = 0, j = StarPath.Length - 1; i < StarPath.Length; j = i++)
+                {
+                    Vector2 a = StarPath[j], b = StarPath[i];
+                    d = Mathf.Min(d, Segment(p, a, b));
+                    if ((a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y)) inside = !inside;
+                }
+                if (inside) d = -d;
+                Color fill = Color.Lerp(top, bottom, Mathf.InverseLerp(1.8f, 20.9f, p.y));
+                float shine = Mathf.Clamp01((half - Segment(p, s0, s1)) * unit + 0.5f) * (gold ? 0.8f : 0.35f);
+                fill = Color.Lerp(fill, Color.white, shine);
+                Color c = Color.Lerp(fill, Theme.Navy, Mathf.Clamp01((d + half) * unit + 0.5f));
+                c.a = Mathf.Clamp01((half - d) * unit + 0.5f);
+                return c;
+            });
+            if (gold) starGold = sp; else starDim = sp;
+            return sp;
         }
 
-        static RectTransform Dot(RectTransform parent, string name, Color c, Vector2 posD, Vector2 sizeD)
+        static float Segment(Vector2 p, Vector2 a, Vector2 b)
         {
-            var img = Ui.Img(parent, name, WinArt.Disc, c);
-            img.raycastTarget = false;
-            Ui.PlaceD(img.rectTransform, Ui.C, Ui.C, posD, sizeD);
-            return img.rectTransform;
-        }
-
-        /// <summary>Gold coin: darker rim, gold face slightly up, a small white shine.</summary>
-        static RectTransform Coin(Transform parent, float d)
-        {
-            var rim = Ui.Img(parent, "Coin", WinArt.Disc, CoinEdge);
-            rim.raycastTarget = false;
-            var rt = rim.rectTransform;
-            rt.sizeDelta = new Vector2(Theme.D(d), Theme.D(d));
-            Dot(rt, "Face", Theme.Gold, new Vector2(0f, 0.04f * d), new Vector2(0.76f * d, 0.76f * d));
-            Dot(rt, "Shine", new Color(1f, 1f, 1f, 0.55f), new Vector2(-0.16f * d, 0.18f * d), new Vector2(0.2f * d, 0.2f * d));
-            return rt;
+            Vector2 ab = b - a;
+            return Vector2.Distance(p, a + ab * Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude));
         }
 
         // ------------------------------------------------------------------ layout
 
         /// <summary>
-        /// Lays the content above the ad out at compact amount t (0 = normal, 1 = compact: stars x 0.8, tighter gaps).
-        /// Positions and the star scale only; text, card and button sizes never change.
+        /// Lays everything above the ad out. Without an ad: the design, closed up on shorter screens (t is 0). With one:
+        /// the smaller layout at compact amount t (0 = ad top 444, 1 = 384).
         /// </summary>
         void ApplyLayout(float t, bool log = true)
         {
-            bannerCY = Mathf.Lerp(BannerCY, CBannerCY, t);
-            midY = Mathf.Lerp(MidY, CMidY, t);
-            sideY = Mathf.Lerp(SideY, CSideY, t);
-            starScale = Mathf.Lerp(1f, CStarScale, t);
+            float panelTop, picTop, pic, captionY, pillTop, panelBottom, rowTop, rowScale;
+            if (adRoom)
+            {
+                midY = Mathf.Lerp(48f, 36f, t);
+                starScale = Mathf.Lerp(0.62f, 0.48f, t);
+                sideY = midY + 30f * starScale;
+                bannerCY = Mathf.Lerp(112f, 96f, t);
+                bannerRest = 0.85f;
+                panelTop = bannerCY + 1f;
+                picTop = panelTop + 32f;
+                pic = Mathf.Lerp(84f, 50f, t);
+                captionY = picTop + pic + 14f;
+                pillTop = captionY + 14f;
+                panelBottom = pillTop + PillH + 9f;
+                rowTop = Mathf.Lerp(NextTop, CNextTop, t);
+                rowScale = 66f / RowH;
+            }
+            else
+            {
+                float h = screenH > 0f ? screenH / Theme.K : DesignH;
+                float k = Mathf.Clamp01((DesignH - h) / (DesignH - ShortH));
+                float down = Mathf.Max(0f, h - DesignH) * 0.5f; // taller than the design: centred
+                midY = down + Mathf.Lerp(110f, 88f, k);
+                starScale = Mathf.Lerp(1f, 0.9f, k);
+                sideY = midY + 30f * starScale;
+                bannerCY = down + Mathf.Lerp(235f, 190f, k);
+                bannerRest = 1f;
+                panelTop = bannerCY + 1f;
+                picTop = panelTop + Mathf.Lerp(62f, 48f, k);
+                pic = Mathf.Lerp(PicD, 170f, k) - Mathf.Clamp(670f - h, 0f, 100f);
+                captionY = picTop + pic + Mathf.Lerp(21f, 19f, k);
+                pillTop = captionY + Mathf.Lerp(25f, 21f, k);
+                panelBottom = pillTop + PillH + Mathf.Lerp(36f, 24f, k);
+                rowTop = panelBottom + 26f;
+                rowScale = 1f;
+            }
+
             for (int i = 0; i < 3; i++)
             {
                 var pos = new Vector2(Theme.D((i - 1) * SideX * starScale), -Theme.D(i == 1 ? midY : sideY));
@@ -390,36 +497,43 @@ namespace ArrowPuzzle
                 sleepy[i].root.localScale = new Vector3(starScale, starScale, 1f);
                 starRings[i].rectTransform.anchoredPosition = pos;
             }
-            SetY(coinCard, Mathf.Lerp(CoinCardTop, CCoinCardTop, t));
-            float next = Mathf.Lerp(NextTop, CNextTop, t);
-            SetY(homeRt, next);
-            SetY(nextRt, next);
-            if (log && t > 0f)
-                Debug.Log("[ArrowPuzzle] PopupWin compact layout t " + t.ToString("0.##") + ": stars x" + starScale.ToString("0.00") +
-                          ", row bottom " + (next + NextH + NextEdgeD).ToString("0"));
+            rays.anchoredPosition = new Vector2(0f, -Theme.D(midY + 190f));
+            // the timeline places the ribbon; once it has stopped, a layout change has to move it here
+            if (settled)
+            {
+                banner.localScale = Vector3.one * bannerRest;
+                banner.anchoredPosition = new Vector2(0f, -Theme.D(bannerCY));
+            }
+
+            Ui.PlaceD(panel, Ui.TC, new Vector2(0f, -panelTop), new Vector2(PanelW, panelBottom - panelTop));
+            Ui.PlaceD(picture, Ui.TC, new Vector2(0f, -(picTop - panelTop)), new Vector2(PicD, PicD));
+            // scaled about its top centre, so the preview scales with its box
+            picture.localScale = Vector3.one * (pic / PicD);
+            Ui.PlaceD(captionText.rectTransform, Ui.TC, Ui.C, new Vector2(0f, -(captionY - panelTop)), new Vector2(PanelW, 24f));
+            Ui.PlaceD(coinCard, Ui.TC, Ui.C, new Vector2(0f, -(pillTop - panelTop + PillH * 0.5f)), new Vector2(PillW, PillH));
+
+            // the row scales as one (Press3D only moves the face inside, so the root's scale is free)
+            Row(homeRt, HomeX, rowTop, rowScale);
+            Row(nextRt, NextX, rowTop, rowScale);
+            if (log)
+                Debug.Log("[ArrowPuzzle] PopupWin layout" + (adRoom ? " with MREC, t " + t.ToString("0.##") : "") + ": stars x" +
+                          starScale.ToString("0.00") + ", row bottom " + (rowTop + RowH * rowScale + ReskinKit.ButtonBase).ToString("0"));
+        }
+
+        /// <summary>One row button, its top at topD, scaled about its top centre.</summary>
+        static void Row(RectTransform rt, float xD, float topD, float scale)
+        {
+            rt.anchoredPosition = new Vector2(Theme.D(xD * scale), -Theme.D(topD));
+            rt.localScale = new Vector3(scale, scale, 1f);
         }
 
         /// <summary>
         /// Where the MREC goes on this phone: its top at MrecFit.WinAdTopD (444), moving up with the button row as the
-        /// layout compacts (row 346 -> 286), at the smallest compact amount that keeps the whole frame on screen.
+        /// layout compacts (row 340 -> 280), at the smallest compact amount that keeps the whole frame on screen.
         /// </summary>
         MrecFit.Result PlanMrec()
         {
             return MrecFit.UnderRow(Ads.MrecAvailableDesign, Ads.ScreenWidthDp, MrecFit.WinAdTopD, MrecFit.WinAdTopD - (NextTop - CNextTop));
-        }
-
-        /// <summary>Moves a rect to y design px below the body top (its anchor is the body's top centre).</summary>
-        static void SetY(RectTransform rt, float yD)
-        {
-            rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, -Theme.D(yD));
-        }
-
-        static void AddEdge(Graphic g, Color c, float d)
-        {
-            var edge = g.gameObject.AddComponent<Shadow>();
-            edge.effectColor = c;
-            edge.effectDistance = new Vector2(0f, -Theme.D(d));
-            edge.useGraphicAlpha = false;
         }
 
         static ArrowGraphic Ring(RectTransform parent, Vector2 anchor, Vector2 posD)
@@ -429,7 +543,7 @@ namespace ArrowPuzzle
             var g = rt.gameObject.AddComponent<ArrowGraphic>();
             g.drawHead = false;
             g.raycastTarget = false;
-            g.color = Theme.Gold;
+            g.color = Theme.TitleGold;
             rt.gameObject.SetActive(false);
             return g;
         }
@@ -443,7 +557,11 @@ namespace ArrowPuzzle
             Ui.FitSafeArea(safe);
             Canvas.ForceUpdateCanvases();
             screenH = safe.rect.height;
-            // medium first: normal layout, or the compact step at which the medium ad fits under the button row
+            // does the MREC get a place this time? (the same checks as MrecSlot.Plan) -> the smaller layout above it
+            var adState = Ads.GetMrecState(MrecKind.Win);
+            adRoom = adState != MrecState.Off && adState != MrecState.Failed && PlanMrec().Fits;
+            settled = false;
+            SetPicture();
             ApplyLayout(mrec.Plan());
             earned = Mathf.Clamp(GameApp.I.ResultLives, 1, 3); // the stars ScreenGame.OnWon saved
             AnalyticsService.LevelComplete(GameApp.I.CurrentLevel, Campaign.TypeKey(GameApp.I.CurrentLevel), earned,
@@ -462,7 +580,6 @@ namespace ArrowPuzzle
 
             confettiOn = false;
             skipped = false;
-            settled = false;
             waitingForAd = false;
             SeedConfetti();
 
@@ -481,6 +598,7 @@ namespace ArrowPuzzle
             content.anchoredPosition = Vector2.zero;
             foreach (var c in confetti) c.gameObject.SetActive(false);
             mrec.End();
+            ClearPicture();
             var game = GameApp.I.Get<ScreenGame>();
             if (game != null) game.RestoreBanner("PopupWin");
             else Ads.Banner(true, "PopupWin");
@@ -654,7 +772,7 @@ namespace ArrowPuzzle
             float move = EaseInOutCubic(Mathf.Clamp01((t - MoveT0) / (MoveT1 - MoveT0)));
 
             bannerGroup.alpha = stamp;
-            float scale = Mathf.LerpUnclamped(StampScale, 1f, EaseOutBack(stamp, StampBack)) * Mathf.Lerp(BannerBig, 1f, move);
+            float scale = Mathf.LerpUnclamped(StampScale, 1f, EaseOutBack(stamp, StampBack)) * Mathf.Lerp(BannerBig, bannerRest, move);
             banner.localScale = Vector3.one * scale;
             banner.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(BannerTilt, 0f, move));
             banner.anchoredPosition = new Vector2(0f, -Mathf.Lerp(screenH * BannerYFrac, Theme.D(bannerCY), move));
@@ -709,9 +827,10 @@ namespace ArrowPuzzle
             }
         }
 
-        /// <summary>Every frame: popped stars wiggle, blink and twinkle; sleepy stars float their "z".</summary>
+        /// <summary>Every frame: the rays turn, popped stars wiggle and twinkle; sleepy stars float their "z".</summary>
         void ApplyLife(float t)
         {
+            rays.localEulerAngles = new Vector3(0f, 0f, -RaySpeed * t);
             for (int i = 0; i < 3; i++)
             {
                 if (i < earned)
@@ -719,21 +838,16 @@ namespace ArrowPuzzle
                     var v = happy[i];
                     if (!v.root.gameObject.activeSelf) continue;
                     float w = Mathf.Clamp01((t - popEnd[i]) / WiggleRamp); // 0 while popping
-                    float rot = v.tilt + w * WiggleDeg * Mathf.Sin(2.3f * t + i * 1.7f);
+                    float rot = w * WiggleDeg * Mathf.Sin(2.3f * t + i * 1.7f);
                     float sc = starScale * popScale[i] * (1f + w * WiggleScale * Mathf.Sin(3.3f * t + i));
                     v.root.localEulerAngles = new Vector3(0f, 0f, rot);
                     v.root.localScale = new Vector3(sc, sc, 1f);
-
-                    bool blink = Mathf.Repeat(t + i * 0.9f, BlinkEvery) < BlinkTime;
-                    var eye = new Vector3(1f, blink ? 0.15f : 1f, 1f);
-                    v.eyeL.localScale = eye;
-                    v.eyeR.localScale = eye;
 
                     for (int k = 0; k < v.sparkles.Count; k++)
                     {
                         float a = 0.5f + 0.5f * Mathf.Sin(4f * t + k * 2.1f + i * 1.3f);
                         v.sparkles[k].localScale = Vector3.one * (0.35f + 0.65f * a);
-                        v.sparkleG[k].color = WithAlpha(SparkleColor, a);
+                        v.sparkleG[k].color = WithAlpha(Theme.OnColor, a);
                     }
                 }
                 else
@@ -741,7 +855,7 @@ namespace ArrowPuzzle
                     var v = sleepy[i];
                     float u = Mathf.Repeat(t + i * 0.8f, ZLoop) / ZLoop;
                     v.z.anchoredPosition = new Vector2(Theme.D(v.zBase.x + 3f * u), Theme.D(v.zBase.y + ZRise * u));
-                    v.zText.color = WithAlpha(Theme.InkSoft, Mathf.Sin(Mathf.PI * u));
+                    v.zText.color = WithAlpha(Theme.OnColor, Mathf.Sin(Mathf.PI * u));
                 }
             }
         }
@@ -808,7 +922,7 @@ namespace ArrowPuzzle
                 pts.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r);
             }
             ring.thickness = Theme.D(Mathf.Lerp(w0, w1, x));
-            ring.color = WithAlpha(Theme.Gold, 1f - x);
+            ring.color = WithAlpha(Theme.TitleGold, 1f - x);
             ring.SetPoints(pts);
         }
 
