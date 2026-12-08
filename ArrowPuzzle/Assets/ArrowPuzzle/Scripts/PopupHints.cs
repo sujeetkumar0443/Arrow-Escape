@@ -5,8 +5,9 @@ using UnityEngine.UI;
 namespace ArrowPuzzle
 {
     /// <summary>
-    /// Out of hints: watch a rewarded video for +3 hints, or "No thanks". Opened by ScreenGame's hint button when hints
-    /// are 0, and by the Home hints pill (pill or +) at any count (title "Get more hints" while hints are left). The reward adds
+    /// Out of hints ("game style": bulb, message, orange watch-ad button, round red Close under the orange ribbon):
+    /// watch a rewarded video for +3 hints, or close. Opened by ScreenGame's hint button when hints
+    /// are 0, and by the Home hints pill (pill or +) at any count (ribbon "GET HINTS" while hints are left). The reward adds
     /// the hints (in the game: badge + toast) and closes; it never shows a hint by itself. A failed or
     /// skipped video keeps the popup open with a short message. Rises in like the other popups. Unscaled time.
     /// </summary>
@@ -15,70 +16,71 @@ namespace ArrowPuzzle
         public override bool IsPopup { get { return true; } }
 
         const int Reward = 3;
-        const string WaitText = "Loading video...";
-        static readonly string WatchText = "Watch video  +" + Reward;
+        const string WaitText = "LOADING...";
+        static readonly string WatchText = "WATCH VIDEO +" + Reward;
 
         // rise animation (s since OnShow / design px)
         const float RiseFrom = 90f, CardTime = 0.5f;
         const float ButtonsT0 = 0.3f, ButtonsTime = 0.3f;
         const float WaitAlpha = 0.55f;   // Watch button while the video loads / plays
 
+        // design px in a 390 wide card
+        const float CardH = 382f, BulbY = 118f, DiscD = 100f, BulbD = 60f, MsgY = 176f, MsgH = 56f;
+        const float WatchY = 250f, WatchH = 78f, StatusY = 342f, StatusH = 22f;
+
         RectTransform card;
-        CanvasGroup cardGroup, watchGroup, noGroup;
+        CanvasGroup cardGroup, watchGroup, closeGroup;
         Button watch;
-        Text status, watchLabel, title;
+        Text status, title;
+        IconLabel watchLabel;
         Coroutine run;
         bool waiting;
         int request; // bumped on every show / request, so a late ad result can't touch a newer state
 
         protected override void Build()
         {
-            // shared popup card: 326 wide, white, radius 32, centered, edge 10 of PopupShadow, height follows the content
-            var cardImg = Ui.Img(Root, "Card", Theme.Rounded, Theme.Card, 32f);
-            card = cardImg.rectTransform;
-            Ui.PlaceD(card, Ui.C, Vector2.zero, new Vector2(326f, 0f));
-            var edge = cardImg.gameObject.AddComponent<Shadow>();
-            edge.effectColor = Theme.PopupShadow;
-            edge.effectDistance = new Vector2(0f, -Theme.D(10f));
-            edge.useGraphicAlpha = false;
-            Ui.Column(card, 24f, 34f, 26f, 14f);
-            cardImg.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            cardGroup = cardImg.gameObject.AddComponent<CanvasGroup>();
+            ReskinKit.DimPopup(Root);
+            card = ReskinKit.PopupCard(Root, CardH, 220f, Theme.OrangeTop, Theme.OrangeBottom, Theme.OrangeEdge, "OUT OF HINTS", 26f);
+            cardGroup = card.gameObject.AddComponent<CanvasGroup>();
+            title = card.Find("Ribbon").GetComponentInChildren<Text>(); // "GET HINTS" with hints left (OnShow)
 
-            // 1. title
-            title = Ui.Label(card, "Out of hints", 34f, Theme.Ink, Weight.Bold); // "Get more hints" with hints left (OnShow)
+            // the bulb on a yellow disc, as on the game's Hint button
+            var disc = ReskinKit.Box(card, "Disc", Theme.Navy, DiscD * 0.5f).rectTransform;
+            ReskinKit.At(disc, 195f - DiscD * 0.5f, BulbY - DiscD * 0.5f, DiscD, DiscD);
+            var yellow = ReskinKit.Gradient(ReskinKit.Box(disc, "Fill", Color.white, DiscD * 0.5f - 3f),
+                                            Theme.YellowTop, Theme.YellowBottom);
+            ReskinKit.Inset(yellow.rectTransform, 3f, 3f, 3f, 3f);
+            ReskinKit.Icon(disc, "bulb", BulbD);
 
-            // 2. message, wrapped to the card width
-            var msg = Ui.Label(card, "Watch a short video to get " + Reward + " more hints.", 19f, Theme.InkSoft, Weight.Medium);
+            var msg = Ui.Label(card, "Watch a short video to get " + Reward + " more hints.", 18f, Theme.BodyText, Weight.Bold);
             msg.horizontalOverflow = HorizontalWrapMode.Wrap;
-            msg.lineSpacing = 1.35f / 1.2f; // CSS line-height 1.35; uGUI spacing is relative to the font's own ~1.2 line
+            ReskinKit.At(msg.rectTransform, 60f, MsgY, 270f, MsgH);
 
-            // 3. Watch video (margin-top 8)
-            var watchBox = Ui.New(card, "WatchBox");
-            Ui.Column(watchBox, 0f, 8f, 0f, 0f);
-            watch = Ui.Btn(watchBox, WatchText, Theme.Teal, Theme.Ink, 22f, 24f, Theme.TealShadow, 5f,
-                           WatchVideo, Icon.Play, 22f);
-            Ui.Size(watch, 0f, 72f);
-            watchLabel = watch.GetComponentInChildren<Text>();
-            watchGroup = watchBox.gameObject.AddComponent<CanvasGroup>();
+            RectTransform inner;
+            var watchRt = ReskinKit.Button3D(card, "Btn_Watch", Theme.OrangeTop, Theme.OrangeBottom, Theme.OrangeEdge, 26f, 26f, 23f,
+                                             WatchVideo, out inner);
+            ReskinKit.At(watchRt, 50f, WatchY, 290f, WatchH);
+            watchLabel = new IconLabel(inner, "video", 30f, WatchText, 25f);
+            watch = watchRt.GetComponent<Button>();
+            watchGroup = watchRt.gameObject.AddComponent<CanvasGroup>();
 
-            // 4. "Video not ready" message, only after a failed / skipped video
-            status = Ui.Label(card, "Video not ready, try again in a moment", 16f, Theme.Error, Weight.Medium);
-            status.horizontalOverflow = HorizontalWrapMode.Wrap;
+            // "Video not ready" message, only after a failed / skipped video (its room is always there)
+            status = Ui.Label(card, "Video not ready, try again in a moment", 14f, Theme.RedEdge, Weight.Bold);
+            ReskinKit.At(status.rectTransform, 40f, StatusY, 310f, StatusH);
             status.gameObject.SetActive(false);
 
-            // 5. No thanks, text only (transparent button)
-            var no = Ui.Btn(card, "No thanks", Color.clear, Theme.InkSoft, 19f, 20f, Theme.CardShadow, 0f,
-                            () => GameApp.I.Close("PopupHints"), null, 24f, Weight.Semi);
-            Ui.Size(no, 0f, 52f);
-            noGroup = no.gameObject.AddComponent<CanvasGroup>();
+            var close = ReskinKit.Button3D(card, "Btn_Close", Theme.RedTop, Theme.RedBottom, Theme.RedEdge, 24f, 5f, 14f,
+                                           () => GameApp.I.Close("PopupHints"), out inner);
+            ReskinKit.At(close, 316f, 14f, 48f, 48f);
+            ReskinKit.Icon(inner, "close", 22f);
+            closeGroup = close.gameObject.AddComponent<CanvasGroup>();
         }
 
         public override void OnShow()
         {
             request++;
-            // the game opens this only at 0 hints ("Out of hints"); Home's hints pill opens it at any count
-            title.text = Save.Hints > 0 ? "Get more hints" : "Out of hints";
+            // the game opens this only at 0 hints ("OUT OF HINTS"); Home's hints pill opens it at any count
+            title.text = Save.Hints > 0 ? "GET HINTS" : "OUT OF HINTS";
             SetWaiting(false);
             status.gameObject.SetActive(false);
             Apply(0f);
@@ -119,8 +121,8 @@ namespace ArrowPuzzle
             bool ready = b >= 1f; // only tappable once visible
             watchGroup.alpha = b * (waiting ? WaitAlpha : 1f);
             watchGroup.blocksRaycasts = ready && !waiting;
-            noGroup.alpha = b;
-            noGroup.blocksRaycasts = ready;
+            closeGroup.alpha = b;
+            closeGroup.blocksRaycasts = ready;
         }
 
         void SetWaiting(bool on)
@@ -129,7 +131,7 @@ namespace ArrowPuzzle
             watch.interactable = !on;
             watchGroup.blocksRaycasts = !on && run == null;
             watchGroup.alpha = on ? WaitAlpha : 1f;
-            watchLabel.text = on ? WaitText : WatchText;
+            watchLabel.Set(on ? WaitText : WatchText);
         }
 
         void WatchVideo()

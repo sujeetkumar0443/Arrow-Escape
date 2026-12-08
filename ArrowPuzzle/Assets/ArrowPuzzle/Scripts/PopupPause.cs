@@ -1,73 +1,48 @@
-using System;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace ArrowPuzzle
 {
-    /// <summary>Pause popup: Resume, Restart, Sound switch, Home. Freezes the game (timeScale 0) while open.</summary>
+    /// <summary>
+    /// Pause popup ("game style"): RESUME, RESTART, HOME and the Sound / Music switches under the purple PAUSED ribbon.
+    /// Freezes the game (timeScale 0) while open.
+    /// </summary>
     public class PopupPause : AppScreen
     {
         public override bool IsPopup { get { return true; } }
 
-        SwitchView sound, music;
+        // design px in a 390 wide card
+        const float CardH = 440f, RowX = 46f, RowW = 298f;
+        const float ResumeY = 80f, ResumeH = 78f, PairY = 178f, PairW = 140f, PairH = 62f, SoundY = 266f, MusicY = 346f;
+
+        SwitchToggle sound, music;
 
         protected override void Build()
         {
-            // shared popup card: 326 wide, white, radius 32, centered, edge 10 of PopupShadow, height follows the content
-            var card = Ui.Img(Root, "Card", Theme.Rounded, Theme.Card, 32f);
-            Ui.PlaceD(card.rectTransform, Ui.C, Vector2.zero, new Vector2(326f, 0f));
-            var edge = card.gameObject.AddComponent<Shadow>();
-            edge.effectColor = Theme.PopupShadow;
-            edge.effectDistance = new Vector2(0f, -Theme.D(10f));
-            edge.useGraphicAlpha = false;
-            Ui.Column(card.rectTransform, 24f, 30f, 26f, 14f);
-            card.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            ReskinKit.DimPopup(Root);
+            var card = ReskinKit.PopupCard(Root, CardH, 210f, Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge, "PAUSED", 28f);
 
-            // 1. title, with 4 extra below
-            var titleBox = Ui.New(card.transform, "Title");
-            Ui.Column(titleBox, 0f, 0f, 4f, 0f);
-            Ui.Label(titleBox, "Paused", 36f, Theme.Ink, Weight.Bold);
+            RectTransform inner;
+            var resume = ReskinKit.Button3D(card, "Btn_Resume", Theme.GreenTop, Theme.GreenBottom, Theme.GreenEdge, 26f, 26f, 23f,
+                                            () => GameApp.I.Close("PopupPause"), out inner);
+            ReskinKit.At(resume, RowX, ResumeY, RowW, ResumeH);
+            new IconLabel(inner, "play", 30f, "RESUME", 32f);
 
-            // 2. RESUME
-            var resume = Ui.Btn(card.transform, "RESUME", Theme.Accent, Theme.AccentText, 24f, 24f, Theme.AccentShadow, 5f,
-                                () => GameApp.I.Close("PopupPause"), Icon.Play, 24f);
-            Ui.Size(resume, 0f, 72f);
-
-            // 3. Restart
-            var restart = Ui.Btn(card.transform, "Restart", Theme.Bg, Theme.Ink, 20f, 20f, Theme.CardShadow, 0f, () =>
+            var restart = ReskinKit.Button3D(card, "Btn_Restart", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, 20f, 14f, 19f, () =>
             {
                 GameApp.I.Close("PopupPause");
                 var game = GameApp.I.Get<ScreenGame>();
                 if (game != null) game.Restart();
-            }, Icon.Restart, 24f, Weight.Semi);
-            Ui.Size(restart, 0f, 60f);
+            }, out inner);
+            ReskinKit.At(restart, RowX, PairY, PairW, PairH);
+            new IconLabel(inner, "restart", 22f, "RESTART", 21f, 6f);
 
-            // 4. Sound and Music rows
-            sound = SwitchRow(card.transform, Icon.Sound, "Sound", () => Save.Sound, v => Save.Sound = v);
-            music = SwitchRow(card.transform, Icon.Music, "Music", () => Save.Music, MusicPlayer.SetEnabled);
+            var home = ReskinKit.Button3D(card, "Btn_Home", Theme.PurpleTop, Theme.PurpleBottom, Theme.PurpleEdge, 20f, 14f, 19f,
+                                          () => GameApp.I.Show("ScreenHome"), out inner);
+            ReskinKit.At(home, RowX + RowW - PairW, PairY, PairW, PairH);
+            new IconLabel(inner, "house", 24f, "HOME", 21f, 6f);
 
-            // 5. Home
-            var home = Ui.Btn(card.transform, "Home", Theme.Bg, Theme.Ink, 20f, 20f, Theme.CardShadow, 0f,
-                              () => GameApp.I.Show("ScreenHome"), Icon.Home, 24f, Weight.Semi);
-            Ui.Size(home, 0f, 60f);
-        }
-
-        /// <summary>Icon + label left, switch right.</summary>
-        static SwitchView SwitchRow(Transform card, Icon iconId, string text, Func<bool> get, Action<bool> set)
-        {
-            var row = Ui.Img(card, text + "Row", Theme.Rounded, Theme.Bg, 20f);
-            row.raycastTarget = false;
-            Ui.Size(row, 0f, 60f);
-
-            var icon = Icons.Make(row.transform, iconId, Theme.Ink, 24f);
-            Ui.PlaceD(icon, new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(24f, 24f));
-
-            var label = Ui.Label(row.transform, text, 20f, Theme.Ink, Weight.Semi, TextAnchor.MiddleLeft);
-            Ui.PlaceD(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(20f + 24f + 10f, 0f), new Vector2(160f, 60f));
-
-            var sw = Ui.Switch(row.transform, get, set);
-            Ui.PlaceD((RectTransform)sw.transform, new Vector2(1f, 0.5f), new Vector2(-18f, 0f), new Vector2(52f, 30f));
-            return sw;
+            sound = ScreenSettings.SwitchRow(card, SoundY, "speaker", "Sound", () => Save.Sound, v => Save.Sound = v);
+            music = ScreenSettings.SwitchRow(card, MusicY, "music", "Music", () => Save.Music, MusicPlayer.SetEnabled);
         }
 
         public override void OnShow()

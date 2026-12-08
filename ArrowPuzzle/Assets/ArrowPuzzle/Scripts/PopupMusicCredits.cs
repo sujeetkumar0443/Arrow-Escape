@@ -3,13 +3,17 @@ using UnityEngine.UI;
 
 namespace ArrowPuzzle
 {
-    /// <summary>Scrolling text from Resources/Music/credits.txt with a Back button. Settings hides its row when there is no text.</summary>
+    /// <summary>
+    /// Scrolling text from Resources/Music/credits.txt in a white box under the blue ribbon ("game style"), with OK to
+    /// close. Settings hides its row when there is no text.
+    /// </summary>
     public class PopupMusicCredits : AppScreen
     {
         public override bool IsPopup { get { return true; } }
 
-        const float CardW = 326f, CardH = 520f, Side = 24f, TitleTop = 28f, TitleH = 40f;
-        const float BackH = 60f, BackBottom = 26f, Gap = 14f;
+        // design px in a 390 wide card
+        const float CardH = 566f, BoxX = 46f, BoxY = 78f, BoxW = 298f, BoxH = 372f, BoxR = 22f, BoxBorder = 3f, TextPad = 14f;
+        const float OkY = 470f, OkW = 200f, OkH = 68f;
         const int MaxChars = 15000; // one uGUI Text can't draw much more
 
         static string text;
@@ -34,21 +38,17 @@ namespace ArrowPuzzle
 
         protected override void Build()
         {
-            var card = Ui.Img(Root, "Card", Theme.Rounded, Theme.Card, 32f);
-            Ui.PlaceD(card.rectTransform, Ui.C, Vector2.zero, new Vector2(CardW, CardH));
-            var edge = card.gameObject.AddComponent<Shadow>();
-            edge.effectColor = Theme.PopupShadow;
-            edge.effectDistance = new Vector2(0f, -Theme.D(10f));
-            edge.useGraphicAlpha = false;
+            ReskinKit.DimPopup(Root);
+            var card = ReskinKit.PopupCard(Root, CardH, 250f, Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, "MUSIC CREDITS", 26f);
 
-            var title = Ui.Label(card.transform, "Music credits", 30f, Theme.Ink, Weight.Bold);
-            Ui.PlaceD(title.rectTransform, Ui.TC, new Vector2(0f, -TitleTop), new Vector2(CardW - Side * 2f, TitleH));
+            var box = ReskinKit.Box(card, "Box", Theme.PictureEdge, BoxR).rectTransform;
+            ReskinKit.At(box, BoxX, BoxY, BoxW, BoxH);
+            var white = ReskinKit.Box(box, "Fill", Color.white, BoxR - BoxBorder);
+            ReskinKit.Inset(white.rectTransform, BoxBorder, BoxBorder, BoxBorder, BoxBorder);
 
-            var view = Ui.Img(card.transform, "View", null, Color.clear); // catches drags
+            var view = Ui.Img(box, "View", null, Color.clear); // catches drags
             var viewRt = view.rectTransform;
-            Ui.Fill(viewRt);
-            viewRt.offsetMin = new Vector2(Theme.D(Side), Theme.D(BackBottom + BackH + Gap));
-            viewRt.offsetMax = new Vector2(-Theme.D(Side), -Theme.D(TitleTop + TitleH + Gap));
+            ReskinKit.Inset(viewRt, TextPad, TextPad, TextPad, TextPad);
             scroll = view.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.vertical = true;
@@ -58,7 +58,7 @@ namespace ArrowPuzzle
             viewport.gameObject.AddComponent<RectMask2D>();
             scroll.viewport = viewport;
 
-            body = Ui.Label(viewport, "", 17f, Theme.InkSoft, Weight.Medium, TextAnchor.UpperLeft);
+            body = Ui.Label(viewport, "", 16f, Theme.BodyText, Weight.Bold, TextAnchor.UpperLeft);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             content = body.rectTransform;
             content.anchorMin = new Vector2(0f, 1f);
@@ -68,9 +68,11 @@ namespace ArrowPuzzle
             body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.content = content;
 
-            var back = Ui.Btn(card.transform, "Back", Theme.Bg, Theme.Ink, 20f, 20f, Theme.CardShadow, 0f,
-                              () => GameApp.I.Close("PopupMusicCredits"), Icon.Back, 24f, Weight.Semi);
-            Ui.PlaceD((RectTransform)back.transform, Ui.BC, new Vector2(0f, BackBottom), new Vector2(CardW - Side * 2f, BackH));
+            RectTransform inner;
+            var ok = ReskinKit.Button3D(card, "Btn_Ok", Theme.GreenTop, Theme.GreenBottom, Theme.GreenEdge, 24f, 24f, 20f,
+                                        () => GameApp.I.Close("PopupMusicCredits"), out inner);
+            ReskinKit.At(ok, (390f - OkW) * 0.5f, OkY, OkW, OkH);
+            ReskinKit.Title(inner, "OK", 30f, Theme.OnColor, 2f, 3.5f).rectTransform.sizeDelta = Vector2.zero;
         }
 
         public override void OnShow()

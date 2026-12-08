@@ -59,17 +59,17 @@ namespace ArrowPuzzle
             ReskinKit.At(close, 316f, 134f, 48f, 48f);
             ReskinKit.Icon(inner, "close", 22f);
 
-            sound = SwitchRow(0, "speaker", "Sound", () => Save.Sound, v =>
+            sound = SwitchRow(card, RowY + 0f, "speaker", "Sound", () => Save.Sound, v =>
             {
                 Save.Sound = v;
                 AnalyticsService.SettingsChanged("sound", v ? "on" : "off");
             });
-            music = SwitchRow(1, "music", "Music", () => Save.Music, v =>
+            music = SwitchRow(card, RowY + RowPitch, "music", "Music", () => Save.Music, v =>
             {
                 MusicPlayer.SetEnabled(v);
                 AnalyticsService.SettingsChanged("music", v ? "on" : "off");
             });
-            haptics = SwitchRow(2, "vibrate", "Vibration", () => Save.Haptics, v =>
+            haptics = SwitchRow(card, RowY + 2f * RowPitch, "vibrate", "Vibration", () => Save.Haptics, v =>
             {
                 Save.Haptics = v;
                 AnalyticsService.SettingsChanged("vibration", v ? "on" : "off");
@@ -167,11 +167,13 @@ namespace ArrowPuzzle
 
         // ------------------------------------------------------------------ pieces
 
-        /// <summary>White row: Phosphor icon, name and the ON / OFF switch.</summary>
-        SwitchToggle SwitchRow(int i, string icon, string text, Func<bool> get, Action<bool> set)
+        /// <summary>
+        /// White row: Phosphor icon, name and the ON / OFF switch, at height y in a 390 wide card. Also used by PopupPause.
+        /// </summary>
+        internal static SwitchToggle SwitchRow(Transform card, float y, string icon, string text, Func<bool> get, Action<bool> set)
         {
             var row = ReskinKit.Box(card, text + "Row", Theme.PictureEdge, RowR).rectTransform;
-            ReskinKit.At(row, RowX, RowY + i * RowPitch, RowW, RowH);
+            ReskinKit.At(row, RowX, y, RowW, RowH);
             var white = ReskinKit.Box(row, "Fill", Color.white, RowR - RowBorder);
             ReskinKit.Inset(white.rectTransform, RowBorder, RowBorder, RowBorder, RowBorder);
 

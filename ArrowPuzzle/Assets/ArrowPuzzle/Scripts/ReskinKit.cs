@@ -348,6 +348,33 @@ namespace ArrowPuzzle
             });
         }
 
+        // ------------------------------------------------------------------ popup frame
+
+        public const float PopupPanelY = 29f; // the panel's top in a popup card; the ribbon sits over this edge
+
+        /// <summary>
+        /// A popup in the Settings look: a new 390 x h rect centred on parent (place content in it with At), a 342 wide
+        /// panel from PopupPanelY to its bottom and the ribbon title over the panel's top edge.
+        /// </summary>
+        public static RectTransform PopupCard(Transform parent, float h, float barW, Color top, Color bottom, Color edge,
+                                              string title, float fontD)
+        {
+            var card = Ui.New(parent, "Card");
+            Ui.PlaceD(card, Ui.C, Vector2.zero, new Vector2(390f, h));
+            var panel = Ui.New(card, "Panel");
+            Panel(panel, 30f);
+            At(panel, 24f, PopupPanelY, 342f, h - PopupPanelY);
+            var ribbon = Ribbon(card, barW, top, bottom, edge, title, fontD);
+            ribbon.anchoredPosition = new Vector2(0f, -Theme.D(PopupPanelY - 1f));
+            return card;
+        }
+
+        /// <summary>The reskin's navy dim for an IsPopup screen: recolours the backdrop GameApp put behind root.</summary>
+        public static void DimPopup(RectTransform root)
+        {
+            root.parent.GetComponent<Image>().color = Theme.WinDim;
+        }
+
         // ------------------------------------------------------------------ tab bar
 
         public const float TabsH = 110f, TabBarH = 96f; // the selected tab is raised TabsH - TabBarH above the bar
