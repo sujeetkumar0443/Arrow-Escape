@@ -193,6 +193,7 @@ namespace ArrowPuzzle
                 return;
             }
             Save.UnlockTheme(id);
+            Sfx.Play(Sfx.Id.Coin);
             AnalyticsService.ThemeUnlock(id, "coins");
             pendingToast = t.Name + " unlocked!";
             Use(id);

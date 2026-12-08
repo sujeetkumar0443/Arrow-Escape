@@ -1,94 +1,128 @@
-using System;
 using UnityEngine;
 
 namespace ArrowPuzzle
 {
-    /// <summary>Sound effects and background music. Loads Resources/Audio/*.ogg; falls back to simple generated beeps if a file is missing.</summary>
+    /// <summary>
+    /// Sound effects and background music. Every effect is generated in code (SfxSynth); a file with the same name in
+    /// Resources/Audio (click.ogg, win.ogg, cheer.ogg...) replaces it. The arrow exit is SoundFx (exit.ogg).
+    /// The Sound switch covers all of it: nothing starts while it is off, and turning it off stops what is playing.
+    /// </summary>
     public class Sfx : MonoBehaviour
     {
-        public enum Id { Click = 0, Slide = 1, Error = 2, Win = 3, Hint = 4, Lose = 5, Star = 6 }
-        static readonly string[] Files = { "click", "slide", "error", "win", "hint", "lose", "star" };
+        public enum Id { Click = 0, Slide = 1, Error = 2, Win = 3, Hint = 4, Lose = 5, Star = 6, Coin = 7, Cheer = 8, Firecracker = 9, Clear = 10 }
+        static readonly string[] Files = { "click", "slide", "error", "win", "hint", "lose", "star", "coin", "cheer", "firecracker", "clear" };
         const float MusicVolume = 0.3f;
+        static readonly float[] StarPitch = { 1f, 1.2599f, 1.4983f }; // root, major third, fifth
         AudioSource music;
 
         static Sfx inst;
-        AudioSource src;
+        AudioSource src, starSrc, party, crackers; // party = fanfare + cheer; its own sources so they can be stopped
         AudioClip[] clips;
-        const int Rate = 44100;
-        static readonly float[] WinNotes = { 523.25f, 659.25f, 783.99f, 1046.5f };
+        bool wasOn = true;
 
         public static void Init(GameObject host)
         {
             inst = host.AddComponent<Sfx>();
-            inst.src = host.AddComponent<AudioSource>();
-            inst.src.playOnAwake = false;
+            inst.src = NewSource(host);
+            inst.starSrc = NewSource(host);
+            inst.party = NewSource(host);
+            inst.crackers = NewSource(host);
             inst.Build();
             inst.StartMusic(host);
+        }
+
+        static AudioSource NewSource(GameObject host)
+        {
+            var s = host.AddComponent<AudioSource>();
+            s.playOnAwake = false;
+            return s;
         }
 
         void StartMusic(GameObject host)
         {
             var clip = Resources.Load<AudioClip>("Audio/music");
             if (clip == null) return;
-            music = host.AddComponent<AudioSource>();
+            music = NewSource(host);
             music.clip = clip;
             music.loop = true;
-            music.playOnAwake = false;
             music.volume = MusicVolume;
             if (Save.Sound) music.Play();
         }
 
-        // Music follows the Sound switch (Pause / Settings), no extra wiring needed.
+        // Follows the Sound switch (Pause / Settings), no extra wiring needed.
         void Update()
         {
+            bool on = Save.Sound;
+            if (wasOn && !on)
+            {
+                src.Stop();
+                starSrc.Stop();
+                StopCelebration();
+            }
+            wasOn = on;
             if (music == null) return;
-            if (Save.Sound && !music.isPlaying) music.Play();
-            else if (!Save.Sound && music.isPlaying) music.Pause();
+            if (on && !music.isPlaying) music.Play();
+            else if (!on && music.isPlaying) music.Pause();
         }
 
         public static void Play(Id id)
         {
             if (inst == null || !Save.Sound) return;
-            inst.src.PlayOneShot(inst.clips[(int)id]);
+            var source = id == Id.Win || id == Id.Cheer ? inst.party : inst.src;
+            source.PlayOneShot(inst.clips[(int)id]);
+        }
+
+        /// <summary>The ping of star 0, 1 or 2, each higher than the one before.</summary>
+        public static void PlayStar(int star)
+        {
+            if (inst == null || !Save.Sound) return;
+            inst.starSrc.pitch = StarPitch[Mathf.Clamp(star, 0, StarPitch.Length - 1)];
+            inst.starSrc.PlayOneShot(inst.clips[(int)Id.Star]);
+        }
+
+        /// <summary>One firecracker pop at the given pitch and volume (0..1), so a volley does not sound stamped.</summary>
+        public static void PlayFirecracker(float pitch, float volume)
+        {
+            if (inst == null || !Save.Sound) return;
+            inst.crackers.pitch = pitch;
+            inst.crackers.PlayOneShot(inst.clips[(int)Id.Firecracker], volume);
+        }
+
+        /// <summary>Cuts the fanfare, cheer and firecrackers (Level complete closed).</summary>
+        public static void StopCelebration()
+        {
+            if (inst == null) return;
+            inst.party.Stop();
+            inst.crackers.Stop();
         }
 
         void Build()
         {
             clips = new AudioClip[Files.Length];
-            clips[(int)Id.Click] = Make("click", 0.07f, t => Mathf.Sin(2f * Mathf.PI * 900f * t) * Mathf.Exp(-t * 60f));
-            clips[(int)Id.Slide] = Make("slide", 0.22f, t =>
-            {
-                float dur = 0.22f;
-                float phase = 2f * Mathf.PI * (300f * t + 0.5f * (1200f / dur) * t * t);
-                return Mathf.Sin(phase) * Mathf.Sin(Mathf.PI * t / dur) * 0.8f;
-            });
-            clips[(int)Id.Error] = Make("error", 0.26f, t => Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 150f * t)) * 0.7f * Mathf.Exp(-t * 8f));
-            clips[(int)Id.Win] = Make("win", 0.7f, t =>
-            {
-                int idx = Mathf.Min(3, (int)(t / 0.12f));
-                float lt = t - idx * 0.12f;
-                return Mathf.Sin(2f * Mathf.PI * WinNotes[idx] * t) * Mathf.Exp(-lt * 6f);
-            });
-            clips[(int)Id.Hint] = Make("hint", 0.18f, t => Mathf.Sin(2f * Mathf.PI * (t < 0.08f ? 1100f : 1500f) * t) * Mathf.Exp(-t * 14f));
-            clips[(int)Id.Lose] = clips[(int)Id.Error];
-            clips[(int)Id.Star] = clips[(int)Id.Hint];
-
-            // Real audio files (Resources/Audio/*.ogg) replace the beeps above when present.
             for (int i = 0; i < Files.Length; i++)
             {
-                var c = Resources.Load<AudioClip>("Audio/" + Files[i]);
-                if (c != null) clips[i] = c;
+                // a real audio file replaces the generated sound when present
+                clips[i] = Resources.Load<AudioClip>("Audio/" + Files[i]);
+                if (clips[i] == null) clips[i] = SfxSynth.Clip(Files[i], Generate((Id)i));
             }
         }
 
-        static AudioClip Make(string name, float dur, Func<float, float> f)
+        public static float[] Generate(Id id)
         {
-            int n = (int)(Rate * dur);
-            var data = new float[n];
-            for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(f(i / (float)Rate) * 0.5f, -1f, 1f);
-            var clip = AudioClip.Create(name, n, 1, Rate, false);
-            clip.SetData(data, 0);
-            return clip;
+            switch (id)
+            {
+                case Id.Click: return SfxSynth.Click();
+                case Id.Slide: return SfxSynth.Exit();
+                case Id.Error: return SfxSynth.Bonk();
+                case Id.Win: return SfxSynth.Fanfare();
+                case Id.Hint: return SfxSynth.Sparkle();
+                case Id.Lose: return SfxSynth.WahWah();
+                case Id.Star: return SfxSynth.Star();
+                case Id.Coin: return SfxSynth.Coin();
+                case Id.Cheer: return SfxSynth.Cheer();
+                case Id.Firecracker: return SfxSynth.Firecracker();
+                default: return SfxSynth.Clear();
+            }
         }
     }
 }

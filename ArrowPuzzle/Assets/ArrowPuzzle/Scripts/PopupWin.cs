@@ -55,6 +55,10 @@ namespace ArrowPuzzle
         const float ConfettiT0 = 2.0f, ConfettiLife = 2.0f, ConfettiFade = 0.4f, ConfettiSpread = 1.3f;
         const float ConfettiSpeed = 500f, ConfettiGravity = 700f;
         const int ConfettiSeed = 7;
+        // sound: the fanfare on the ribbon's stamp, the crowd as the body arrives (1.5 s, over when the buttons turn
+        // tappable), firecrackers with the confetti and the star pops (each moved by up to PopJitter), coin with the pill
+        const float FanfareAt = ShakeT0, CheerAt = CardT0, PopJitter = 0.07f, SoundLate = 0.3f;
+        static readonly float[] PopsAt = { ConfettiT0, PopT0 + 0.3f, PopT0 + PopEvery + 0.25f, PopT0 + 2f * PopEvery };
 
         // ---- vertical layout, design px from the safe-area top (ApplyLayout).
         // No ad: Complete.html on 844 (stars 110 / 140, ribbon 235, panel 236..616, row 642..726), closing up towards
@@ -103,6 +107,10 @@ namespace ArrowPuzzle
         bool confettiOn, skipped, settled;
         Vector2 confettiOrigin;
         Coroutine run;
+        bool fanfareDone, cheerDone, coinDone;
+        readonly float[] popTimes = new float[4];
+        int nextPop;
+        static readonly System.Random soundRng = new System.Random(); // not the game's UnityEngine.Random
 
         sealed class StarView
         {
@@ -582,6 +590,7 @@ namespace ArrowPuzzle
             skipped = false;
             waitingForAd = false;
             SeedConfetti();
+            SeedSounds();
 
             t0 = Time.unscaledTime;
             Apply(0f);
@@ -593,6 +602,7 @@ namespace ArrowPuzzle
         public override void OnHide()
         {
             MusicPlayer.Duck(1f);
+            Sfx.StopCelebration(); // NEXT / Home: after the interstitial, which only pauses the audio
             if (run != null) GameApp.I.StopCoroutine(run);
             run = null;
             content.anchoredPosition = Vector2.zero;
@@ -696,6 +706,7 @@ namespace ArrowPuzzle
             }
             confettiOn = false;
             foreach (var c in confetti) c.gameObject.SetActive(false);
+            SkipSounds();
             t0 = Time.unscaledTime - ButtonsT1;
             Apply(ButtonsT1);
         }
@@ -725,6 +736,7 @@ namespace ArrowPuzzle
             ApplyStars(t);
             ApplyConfetti(t);
             ApplyCoinCard(t);
+            ApplySounds(t);
             if (t >= CardT1) mrec.Begin(); // body in place; once per show (skip jumps past CardT1 too)
 
             // shakes: banner impact + a tiny one per popped star
@@ -738,6 +750,39 @@ namespace ArrowPuzzle
             }
             content.anchoredPosition = new Vector2(Theme.D(dx), 0f);
             ApplyButtons(t);
+        }
+
+        // ------------------------------------------------------------------ sound
+
+        void SeedSounds()
+        {
+            fanfareDone = cheerDone = coinDone = false;
+            nextPop = 0;
+            for (int i = 0; i < popTimes.Length; i++)
+                popTimes[i] = PopsAt[i] + ((float)soundRng.NextDouble() * 2f - 1f) * PopJitter;
+        }
+
+        void ApplySounds(float t)
+        {
+            if (!fanfareDone && t >= FanfareAt) { fanfareDone = true; Sfx.Play(Sfx.Id.Win); }
+            if (!cheerDone && t >= CheerAt) { cheerDone = true; Sfx.Play(Sfx.Id.Cheer); }
+            while (nextPop < popTimes.Length && t >= popTimes[nextPop])
+            {
+                // a long frame must not fire the whole volley at once
+                if (t - popTimes[nextPop] < SoundLate)
+                    Sfx.PlayFirecracker(0.9f + (float)soundRng.NextDouble() * 0.25f, 0.8f + (float)soundRng.NextDouble() * 0.2f);
+                nextPop++;
+            }
+            if (!coinDone && t >= CoinCardT0) { coinDone = true; Sfx.Play(Sfx.Id.Coin); }
+        }
+
+        /// <summary>A tap skipped the opening: the fanfare and cheer still play, the pops and coin are dropped.</summary>
+        void SkipSounds()
+        {
+            if (!fanfareDone) { fanfareDone = true; Sfx.Play(Sfx.Id.Win); }
+            if (!cheerDone) { cheerDone = true; Sfx.Play(Sfx.Id.Cheer); }
+            nextPop = popTimes.Length;
+            coinDone = true;
         }
 
         /// <summary>The buttons fade in with the opening and are tappable once visible, except while the interstitial runs.</summary>
@@ -816,7 +861,7 @@ namespace ArrowPuzzle
                 if (!popped[i])
                 {
                     popped[i] = true;
-                    Sfx.Play(Sfx.Id.Star);
+                    Sfx.PlayStar(i);
                 }
                 if (!landed[i] && x >= PopPeakAt)
                 {

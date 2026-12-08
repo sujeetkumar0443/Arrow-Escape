@@ -458,7 +458,7 @@ namespace ArrowPuzzle
             if (remaining <= 0)
             {
                 Locked = true;
-                Sfx.Play(Sfx.Id.Win);
+                Sfx.Play(Sfx.Id.Clear); // the fanfare and cheer play on Level complete (PopupWin)
                 if (Won != null) Won();
             }
         }

@@ -181,6 +181,7 @@ namespace ArrowPuzzle
         public override void OnShow()
         {
             MusicPlayer.Duck(MusicPlayer.LoseDuck);
+            Sfx.Play(Sfx.Id.Lose);
             Ads.Banner(false, "PopupLose"); // back in OnHide (every route)
             Ui.FitSafeArea(safe);
             Canvas.ForceUpdateCanvases();
