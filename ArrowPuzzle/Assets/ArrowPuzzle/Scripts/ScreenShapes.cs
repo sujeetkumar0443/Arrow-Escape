@@ -7,21 +7,24 @@ namespace ArrowPuzzle
 {
     /// <summary>
     /// SHAPES gallery, reskin "game style" (ReskinDesign/Shapes.html): back, the purple SHAPES ribbon, "N of 100 freed",
-    /// the coin pill, a scrolling 3-column grid of all 100 base shapes in level order and the tab bar above the banner.
+    /// the coin pill, a scrolling 2-column grid of all 100 base shapes in level order and the tab bar above the banner.
     /// Cards: done / reached (white, stars of its first level) / current (the first shape not done: gold, PLAY) / locked
-    /// (see-through navy, grey arrows, lock). The 100 slots are empty until they scroll near the view; a card is then
+    /// (see-through navy, dimmed grey arrows under a round lock badge, "Locked" pill). The 100 slots are empty until they scroll near the view; a card is then
     /// built once per visit, and all are freed on hide. Tap: unlocked = play its first level (Campaign.FirstLevel, a
     /// replay once done); locked = toast. Open with ScreenShapes.Open(); back returns to the screen that opened it.
     /// </summary>
     public class ScreenShapes : AppScreen
     {
         // all numbers are the design's px on a 390 x 844 screen
-        const int Columns = 3;
-        const float CardW = 110f, CardH = 178f, CardR = 22f, Lip = 5f;
-        const float PitchX = 120f, PitchY = 192f, GridX = 18f;
+        const int Columns = 2;
+        const float CardW = 170f, CardH = 236f, CardR = 24f, Lip = 5f;
+        const float PitchX = 184f, PitchY = 250f, GridX = 18f;
         const float ViewTop = 150f, PadTop = 6f, PadBottom = 24f; // first card at y 156; room over the raised tab
-        const float PicW = 92f, PicH = 100f, PicTop = 13f;
-        const float CoinTextMax = 48f, NameMax = 100f, ToastGap = 4f;
+        const float PicW = 144f, PicH = 138f, PicTop = 14f;
+        // under the picture: the name, then stars / PLAY / Locked; both end well above the card's bottom edge
+        const float NameTop = 158f, NameH = 26f, RowTop = 188f, RowH = 32f, PillW = 104f, StarD = 30f, StarPitch = 33f;
+        const float BadgeD = 62f, LockedThumbAlpha = 0.6f;
+        const float CoinTextMax = 48f, NameMax = CardW - 22f, ToastGap = 4f;
 
         static readonly Vector3[] corners = new Vector3[4];
 
@@ -151,8 +154,8 @@ namespace ArrowPuzzle
 
             if (isCurrent && theme.Dark)
             {
-                var box = ReskinKit.Box(rt, "Picture", theme.Card, 16f);
-                ReskinKit.At(box.rectTransform, 7f, 8f, CardW - 14f, PicH + 10f);
+                var box = ReskinKit.Box(rt, "Picture", theme.Card, 18f);
+                ReskinKit.At(box.rectTransform, 8f, 9f, CardW - 16f, PicH + 10f);
             }
 
             var holder = Ui.New(rt, "Thumb");
@@ -165,28 +168,24 @@ namespace ArrowPuzzle
                 LineMode = locked ? LineMode.Random : theme.LineMode, Glow = !locked && theme.Glow,
             };
             LevelPreview.Create(holder, Campaign.Thumb(i), look, new Vector2(PicW, PicH), false);
+            if (locked) holder.gameObject.AddComponent<CanvasGroup>().alpha = LockedThumbAlpha;
 
             var name = ReskinKit.Title(rt, Campaign.FirstLevel(i) + " · " + Campaign.Title(Campaign.Shapes[i]),
-                                       17f, Theme.OnColor, 1.8f, 3.3f);
+                                       20f, Theme.OnColor, 1.8f, 3.3f);
             name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            ReskinKit.At(name.rectTransform, 0f, 122f, CardW, 24f);
+            ReskinKit.At(name.rectTransform, 0f, NameTop, CardW, NameH);
             Fit(name, NameMax);
 
             if (locked)
             {
-                var icon = ReskinKit.Icon(rt, "lock", 34f);
-                ReskinKit.At(icon.rectTransform, 35f, 43f, 40f, 40f);
-                var l = ReskinKit.Title(rt, "Locked", 15f, Theme.LockedText, 1.6f, 3f);
-                ReskinKit.At(l.rectTransform, 0f, 146f, CardW, 22f);
+                var badge = Ui.Img(rt, "LockBadge", LockBadge, Color.white);
+                badge.raycastTarget = false;
+                ReskinKit.At(badge.rectTransform, (CardW - BadgeD) * 0.5f, PicTop + (PicH - BadgeD) * 0.5f, BadgeD, BadgeD);
+                Pill(rt, "Locked", Theme.PillFill, Theme.PillFill, Theme.LockedText, 17f);
             }
             else if (isCurrent)
             {
-                var pill = ReskinKit.Box(rt, "Play", Theme.Navy, 15f);
-                ReskinKit.At(pill.rectTransform, 14f, 145f, 82f, 30f);
-                var green = ReskinKit.Gradient(ReskinKit.Box(pill.rectTransform, "Fill", Color.white, 12f), Theme.GreenTop, Theme.GreenBottom);
-                ReskinKit.Inset(green.rectTransform, 3f, 3f, 3f, 3f);
-                var play = ReskinKit.Title(pill.rectTransform, "PLAY", 18f, Theme.OnColor, 2f, 3.5f);
-                Ui.Fill(play.rectTransform);
+                Pill(rt, "PLAY", Theme.GreenTop, Theme.GreenBottom, Theme.OnColor, 19f);
             }
             else
             {
@@ -198,8 +197,58 @@ namespace ArrowPuzzle
                                        : ReskinKit.Star(Theme.CardStarDimTop, Theme.CardStarDimBottom);
                     var star = Ui.Img(rt, "Star", sp, Color.white);
                     star.raycastTarget = false;
-                    ReskinKit.At(star.rectTransform, CardW * 0.5f - 38f + s * 26f, 147f, 24f, 24f);
+                    ReskinKit.At(star.rectTransform, CardW * 0.5f + (s - 1) * StarPitch - StarD * 0.5f,
+                                 RowTop + (RowH - StarD) * 0.5f, StarD, StarD);
                 }
+            }
+        }
+
+        /// <summary>The card's bottom pill (PLAY / Locked): navy rim, a fill and the label.</summary>
+        static void Pill(RectTransform card, string text, Color top, Color bottom, Color textColor, float fontD)
+        {
+            var rim = ReskinKit.Box(card, text, Theme.Navy, RowH * 0.5f);
+            ReskinKit.At(rim.rectTransform, (CardW - PillW) * 0.5f, RowTop, PillW, RowH);
+            var fill = ReskinKit.Gradient(ReskinKit.Box(rim.rectTransform, "Fill", Color.white, RowH * 0.5f - 3f), top, bottom);
+            ReskinKit.Inset(fill.rectTransform, 3f, 3f, 3f, 3f);
+            var label = ReskinKit.Title(rim.rectTransform, text, fontD, textColor, 2f, 3f);
+            Ui.Fill(label.rectTransform);
+        }
+
+        static Sprite lockBadge;
+
+        /// <summary>
+        /// A navy circle with a pale ring and Phosphor's "lock" fill (MIT, its 256 box): gold body, white shackle.
+        /// </summary>
+        static Sprite LockBadge
+        {
+            get
+            {
+                if (lockBadge != null) return lockBadge;
+                const int size = 192;
+                const float unit = 0.56f * size / 192f;          // sprite px per icon unit: the lock is 56 % of the badge
+                const float half = size * 0.5f;
+                return lockBadge = ReskinKit.Bake(size, size, (px, py) =>
+                {
+                    float r = Mathf.Sqrt((px - half) * (px - half) + (py - half) * (py - half));
+                    Color c = Theme.Navy;
+                    float ring = Mathf.Clamp01(r - (half - 11f) + 0.5f) * Mathf.Clamp01(half - 5f - r + 0.5f);
+                    c = Color.Lerp(c, Theme.LockedText, ring);
+
+                    // icon coordinates, y down; the lock spans y 8..224, so its middle is 116
+                    float x = (px - half) / unit + 128f, y = (py - half) / unit + 116f;
+                    float shackle = y < 56f ? Mathf.Abs(Mathf.Sqrt((x - 128f) * (x - 128f) + (y - 56f) * (y - 56f)) - 40f) - 8f
+                                            : Mathf.Max(Mathf.Abs(Mathf.Abs(x - 128f) - 40f) - 8f, y - 88f);
+                    c = Color.Lerp(c, Theme.OnColor, Mathf.Clamp01(0.5f - shackle * unit));
+                    float qx = Mathf.Max(Mathf.Abs(x - 128f) - 80f, 0f), qy = Mathf.Max(Mathf.Abs(y - 152f) - 56f, 0f);
+                    float body = Mathf.Sqrt(qx * qx + qy * qy) - 16f;
+                    Color gold = Color.Lerp(Theme.YellowTop, Theme.StarBottom, Mathf.InverseLerp(80f, 224f, y));
+                    c = Color.Lerp(c, gold, Mathf.Clamp01(0.5f - body * unit));
+                    float hole = Mathf.Sqrt((x - 128f) * (x - 128f) + (y - 152f) * (y - 152f)) - 14f;
+                    c = Color.Lerp(c, Theme.Navy, Mathf.Clamp01(0.5f - hole * unit));
+
+                    c.a = Mathf.Clamp01(half - r);
+                    return c;
+                });
             }
         }
 
