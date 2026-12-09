@@ -13,7 +13,7 @@ namespace ArrowPuzzle
         public static string PlayStoreMarketUrl { get { return "market://details?id=" + Application.identifier; } }
 
         /// <summary>Privacy policy web page. Empty or still "PASTE..." = the Settings row is hidden.</summary>
-        public const string PrivacyPolicyUrl = "PASTE_YOUR_URL_HERE";
+        public const string PrivacyPolicyUrl = "https://sites.google.com/view/arrow-escape-tap-out/home";
 
         public static bool HasPrivacyPolicy
         {
