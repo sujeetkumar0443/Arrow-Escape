@@ -78,3 +78,15 @@ $RECYCLE.BIN/
 
 # ---- Long level previews (Arrow/Long Levels/Generate Samples) ----
 /ArrowPuzzle/LongPreview/
+
+# ---- Local test builds ----
+/Builds/
+
+# ---- Keys / secrets ----
+.env
+.env.*
+*.pem
+*.p12
+*.pfx
+*.key
+keystore.properties
