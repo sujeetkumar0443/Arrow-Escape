@@ -12,6 +12,22 @@ namespace ArrowPuzzle
         public static string PlayStoreWebUrl { get { return "https://play.google.com/store/apps/details?id=" + Application.identifier; } }
         public static string PlayStoreMarketUrl { get { return "market://details?id=" + Application.identifier; } }
 
+        /// <summary>Privacy policy web page. Empty or still "PASTE..." = the Settings row is hidden.</summary>
+        public const string PrivacyPolicyUrl = "PASTE_YOUR_URL_HERE";
+
+        public static bool HasPrivacyPolicy
+        {
+            get { return !string.IsNullOrEmpty(PrivacyPolicyUrl) && !PrivacyPolicyUrl.Contains("PASTE"); }
+        }
+
+        /// <summary>Opens PrivacyPolicyUrl in the browser (no app open ad on the way back).</summary>
+        public static void OpenPrivacyPolicy()
+        {
+            if (!HasPrivacyPolicy) return;
+            Ads.SuppressAppOpenFor(AppOpenSkipSeconds);
+            Application.OpenURL(PrivacyPolicyUrl);
+        }
+
         public static string ShareMessage
         {
             get { return "Try Arrow Escape: Tap Out! Tap the arrows, slide them out and solve every picture. " + PlayStoreWebUrl; }

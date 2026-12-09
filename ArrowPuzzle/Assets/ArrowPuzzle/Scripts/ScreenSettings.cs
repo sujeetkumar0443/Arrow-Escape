@@ -26,7 +26,7 @@ namespace ArrowPuzzle
 
         static readonly Vector3[] corners = new Vector3[4];
 
-        RectTransform backdrop, card, panel, version, credits, privacy;
+        RectTransform backdrop, card, panel, version, credits, privacy, policy;
         SwitchToggle sound, music, haptics;
 
         // ------------------------------------------------------------------ build
@@ -85,6 +85,13 @@ namespace ArrowPuzzle
             ReskinKit.At(rate, RowX + RowW - ShareW, ShareY, ShareW, ShareH);
             StarLabel(inner, "RATE");
 
+            if (AppLinks.HasPrivacyPolicy)
+            {
+                RectTransform pin;
+                policy = ReskinKit.Button3D(card, "PrivacyPolicy", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge, 20f, 30f, 17f,
+                                            AppLinks.OpenPrivacyPolicy, out pin);
+                new IconLabel(pin, "shield", 24f, "PRIVACY POLICY", 20f);
+            }
             if (PopupMusicCredits.CreditsText.Length > 0)
                 credits = Wide("MusicCredits", "MUSIC CREDITS", Theme.BlueTop, Theme.BlueBottom, Theme.BlueEdge,
                                () => GameApp.I.Open("PopupMusicCredits"));
@@ -142,7 +149,7 @@ namespace ArrowPuzzle
             FitBackdrop();
             float banner = Ads.BannerHeightDesign;
             float free = h - (banner > 0f ? banner + BannerGap : BottomPad);
-            float tall = PanelBottom(credits != null ? 2 : 1) + PanelBlock - RibbonTop;
+            float tall = PanelBottom(1 + (credits != null ? 1 : 0) + (policy != null ? 1 : 0)) + PanelBlock - RibbonTop;
             float scale = Mathf.Min(1f, (free - MinTop * 2f) / tall);
             float top = Mathf.Clamp((free - tall * scale) * 0.5f, MinTop, RibbonTop);
             card.localScale = new Vector3(scale, scale, 1f);
@@ -258,6 +265,7 @@ namespace ArrowPuzzle
             bool on = ConsentService.PrivacyOptionsRequired;
             privacy.gameObject.SetActive(on);
             int wide = 0;
+            if (policy != null) ReskinKit.At(policy, RowX, ExtraY + wide++ * ExtraPitch, RowW, ExtraH);
             if (credits != null) ReskinKit.At(credits, RowX, ExtraY + wide++ * ExtraPitch, RowW, ExtraH);
             if (on) ReskinKit.At(privacy, RowX, ExtraY + wide++ * ExtraPitch, RowW, ExtraH);
             ReskinKit.At(version, PanelX, VersionTop(wide), PanelW, VersionH);
